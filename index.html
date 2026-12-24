@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Jordan Guetchom portfolio</title>
+<meta name="description" content="Interactive engineering portfolio of Jordan Guetchom: mechanical design, embedded systems, apps and simulation.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c2027);--ink:light-dark(#10282f,#e8f1f3);--mut:light-dark(#476069,#a3bac1);--wall:light-dark(#1b6f87,#114654);--wall2:light-dark(#2c879f,#195a6b);--floor:light-dark(#dbe9ec,#12303a);--hot:#f0522b;--line:light-dark(#c3d5da,#2a4a54)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Archivo,Helvetica,Arial,sans-serif;overflow-x:clip}
+.in{max-width:1240px;margin:auto;padding-inline:max(5vw,16px)}
+h1,h2,h3{line-height:1.08;font-weight:800;margin:0;letter-spacing:-.015em}h2{font-size:clamp(30px,4.4vw,46px)}h3{font-size:clamp(23px,2.6vw,30px)}
+p{margin:0;max-width:66ch}a{color:inherit}a:focus-visible{outline:3px solid var(--hot);outline-offset:3px}svg{display:block;width:100%;height:auto}
+button,input{font:inherit}
+.b{min-height:44px;padding:8px 16px;border:0;font-weight:600;background:#fff;color:#10282f;cursor:pointer}.b:hover{background:#ffd9c4}.b[aria-pressed=true]{background:var(--hot);color:#10282f}
+:is(.b,input,nav a,.led):focus-visible{outline:3px solid #ffd9c4;outline-offset:3px}
+input[type=range]{width:100%;height:44px;accent-color:var(--hot);margin:0;cursor:pointer}
+.tools{font-weight:600;font-size:15px;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style></head><body>
+<style>
+header{background:var(--wall);color:#fff;overflow:hidden}
+header .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:24px;align-items:end}
+.hi{padding:clamp(36px,6vw,84px) 0;align-self:center}
+h1{font-size:clamp(40px,6vw,52px)}
+.hi p{font-size:19px;margin-top:18px;max-width:40ch}
+nav{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+nav a{min-height:46px;display:inline-flex;align-items:center;padding:0 20px;font-weight:600;text-decoration:none;background:#fff;color:#10282f}
+nav a+a{background:none;color:#fff;box-shadow:inset 0 0 0 2px #fff}
+@media(max-width:680px){header .in{grid-template-columns:minmax(0,1fr);gap:0}.hi{padding-bottom:8px}}
+</style>
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.top .in{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 24px}
+.top b{font-size:18px}.top nav{margin:0;gap:4px 20px}.top nav a,.top nav a+a{background:none;box-shadow:none;color:inherit;padding:0;min-height:52px;font-size:16px}.top a:hover{color:var(--hot)}
+@media(max-width:480px){.top b{display:none}}
+header svg{overflow:visible}.hi{position:relative;z-index:1}
+.drive{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 18px;position:relative;padding:14px 0 18px}
+.drive label{font-weight:600;font-size:15px}.drive .r{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px;align-items:center;min-height:52px}
+.lower{background:var(--floor);color:var(--ink)}.lower .in{display:block}
+.lower .b{background:var(--wall);color:#fff}
+</style>
+<div class="top"><div class="in"><b>Jordan Guetchom</b><nav aria-label="Sections"><a href="#projects">Projects</a><a href="#experience">Experience</a><a href="#skills">Skills</a><a href="#contact">Contact</a></nav></div></div>
+<header><div class="in">
+<div class="hi"><h1>Jordan Guetchom</h1>
+<p>Mechanical Engineering and Computing Technologies student at the University of Ottawa, graduating April 2027. I work on machines and the software that runs them.</p>
+<nav aria-label="Start here"><a href="#play">Play with my projects</a></nav></div>
+<svg viewBox="0 0 600 460" role="img" aria-label="Jib crane that you control, carrying a tire to a test machine">
+<g fill="var(--wall2)"><rect x="150" y="150" width="96" height="120"/><rect x="262" y="150" width="96" height="120"/></g>
+<rect y="450" x="-1200" width="3000" height="40" fill="var(--floor)"/>
+<rect x="392" y="196" width="190" height="254" fill="#f4fafb"/><rect x="546" y="196" width="36" height="254" fill="#b9ced4"/><rect x="412" y="212" width="58" height="26" fill="#1b6f87"/><path d="M418 230l10-10 10 6 10-8 14 8" fill="none" stroke="#fff" stroke-width="3"/>
+<circle cx="478" cy="318" r="30" fill="#10282f"/><circle cx="478" cy="318" r="66" fill="none" stroke="#f0522b" stroke-width="4" stroke-dasharray="10 8"/><circle cx="478" cy="318" r="12" fill="#f0522b"/>
+<rect x="42" y="432" width="108" height="18" fill="#a92f12"/><rect x="76" y="50" width="40" height="384" fill="#f0522b"/><rect x="102" y="50" width="14" height="384" fill="#c93c19"/>
+<rect x="64" y="68" width="496" height="28" fill="#f0522b"/><rect x="64" y="88" width="496" height="8" fill="#c93c19"/><path d="M116 176l92-80h22L116 198z" fill="#c93c19"/>
+<g id="trol"><rect x="-37" y="58" width="74" height="16" rx="3" fill="#10282f"/><rect x="-29" y="96" width="58" height="34" rx="4" fill="#f4fafb"/><rect x="-29" y="120" width="58" height="10" fill="#b9ced4"/><path id="cable" stroke="#10282f" stroke-width="5"/>
+<g id="load"><g id="tire"><circle r="66" fill="#16232a"/><circle r="56" fill="none" stroke="#33454d" stroke-width="5" stroke-dasharray="13 8"/><circle r="40" fill="#c4d3d8"/><path d="M0-40a40 40 0 0 1 0 80z" fill="#9db3ba"/><g fill="#16232a"><circle r="11"/><circle cy="-24" r="4.5"/><circle cx="23" cy="-7" r="4.5"/><circle cx="14" cy="19" r="4.5"/><circle cx="-14" cy="19" r="4.5"/><circle cx="-23" cy="-7" r="4.5"/></g></g><g id="grip"><path d="M-74-12H74V0H-74z" fill="#f4fafb"/><path d="M-74 0h14v34h-14zM60 0h14v34H60z" fill="#dbe9ec"/></g></g></g>
+</svg></div></header>
+<div class="lower" id="play"><div class="in"><div class="drive"><label for="cx">Trolley<input id="cx" type="range" min="190" max="510" value="250"></label><label for="cy">Hoist<input id="cy" type="range" min="0" max="100" value="0"></label><label for="ct">Turn tire<input id="ct" type="range" min="0" max="100" value="0"></label>
+<div class="r"><button class="b" id="auto">Do it for me</button><span id="cs" role="status">Get the tire onto the dashed ring: lift it, turn it upright, then line it up.</span></div></div></div></div>
+<style>
+.cap{background:var(--bg);padding-block:clamp(36px,5vw,68px)}
+.cap .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,64px)}
+.cap p{margin-top:14px}
+dl{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:22px 24px;align-content:center}
+dt{font-size:15px;color:var(--mut);line-height:1.35}dd{margin:0;font-size:clamp(23px,3.3vw,44px);font-weight:800;line-height:1.1;white-space:nowrap}dl div{display:flex;flex-direction:column-reverse;justify-content:flex-end}
+dl div:first-child dd{color:var(--hot)}
+@media(max-width:680px){.cap .in{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main id="projects"><section class="cap"><div class="in"><div>
+<h2>Tire handler for a tire testing machine</h2>
+<p>Technicians lift wheel and tire assemblies onto a tire testing machine by hand. My capstone team of five is designing a machine that picks up the assembly, turns it upright and lines it up with the hub.</p>
+<p>The concept combines a motorized jib crane, a trolley, a linkage arm with a chain hoist, a rotation gearbox and a pneumatic gripper. Our first model has been reviewed and we are revising it, with analysis and optimization to follow in winter 2027.</p>
+<p class="tools">SolidWorks, mechanical design, free-body modelling, motor and gearbox selection, pneumatics</p></div>
+<dl><div><dt>heaviest assembly it must lift</dt><dd>91 kg</dd></div><div><dt>target cut in installation time</dt><dd>80 to 87%</dd></div><div><dt>one tire change by hand today</dt><dd>10 to 15 min</dd></div><div><dt>subsystems working together</dt><dd>5</dd></div></dl>
+</div></section>
+<style>
+.list{padding-block:clamp(40px,6vw,80px)}
+.list article{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(20px,4vw,60px);align-items:center;padding-block:clamp(24px,3.4vw,44px)}
+.list article+article{border-top:1px solid var(--line)}
+.pic{background:var(--wall)}.list article:nth-child(even) .pic{order:2}.list article:nth-child(3n) .pic{background:var(--hot)}
+.list p{margin-top:12px}
+@media(max-width:680px){.list article{grid-template-columns:minmax(0,1fr)}.list article:nth-child(even) .pic{order:0}}
+</style>
+<style>
+.fil{position:relative;display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}.fil .b{background:var(--floor);color:var(--ink)}.fil .b[aria-pressed=true]{background:var(--wall);color:#fff}
+[hidden]{display:none!important}
+.demo{background:var(--wall);color:#fff;padding:20px;display:grid;gap:12px;align-content:center;min-height:310px}.demo label{font-weight:600;font-size:15px;display:block}
+.list article:nth-child(even) .demo{order:2}.demo .row{display:flex;flex-wrap:wrap;gap:10px}.demo [role=status]{min-height:52px;font-size:16px;line-height:1.4}.demo canvas{width:100%;height:200px;display:block}
+@media(max-width:680px){.list article:nth-child(even) .demo{order:0}}
+.shots{display:grid;gap:10px}.shots img{width:100%;aspect-ratio:3/2;object-fit:cover;display:block}.shots img+img{aspect-ratio:2.24}.list article:nth-child(even) .shots{order:2}@media(max-width:680px){.list article:nth-child(even) .shots{order:0}}.ph{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;margin-top:18px}.ph img{width:100%;height:210px;object-fit:cover;display:block}.ph.w img{height:auto;aspect-ratio:1.99}
+.led{width:64px;height:64px;border:0;border-radius:50%;cursor:pointer;background:var(--c);opacity:.38}.led.on,.led:active{opacity:1;box-shadow:0 0 0 6px #ffffff55}
+.phone{background:#fff;color:#10282f;border-radius:18px;border:8px solid #10282f;padding:14px;max-width:320px;width:100%;margin:auto;display:grid;gap:10px;font-size:15px}
+.phone h4{margin:0;font-size:17px}.phone label{display:flex;gap:10px;align-items:center;min-height:40px;font-weight:500}.phone input{width:20px;height:20px;accent-color:#1b6f87}.phone .b{background:#1b6f87;color:#fff;font-size:15px;padding:6px 12px}.phone .b.q{background:#dbe9ec;color:#10282f}
+.phone .row{align-items:center}.shot{background:#dbe9ec;height:96px;display:grid;place-items:center}.pill{width:84px;height:36px;border-radius:18px;background:linear-gradient(90deg,#fff 50%,#f0522b 50%);transform:rotate(-18deg)}
+.inv{list-style:none;margin:0;padding:0}.inv li{display:flex;justify-content:space-between;border-top:1px solid #ffffff55;padding:8px 0;font-size:16px}
+</style>
+<section class="in list"><h2>Try the projects</h2><p style="margin-top:12px">These are simplified versions made for this page, not the real apps and models.</p><div class="fil" id="fil" role="group" aria-label="Filter projects"></div><div id="arts">
+<article data-k="electronics"><div class="demo"><svg viewBox="0 0 400 220" role="img" aria-label="Cart on a rail balancing a rod"><path d="M20 186h360v10H20z" fill="#dbe9ec"/><path d="M20 192h360v4H20z" fill="#9db3ba"/><g id="cart"><g id="rod"><rect x="-5" y="-132" width="10" height="132" rx="4" fill="#ffd9c4"/></g><rect x="-34" y="162" width="68" height="18" fill="#10282f"/><circle cx="-20" cy="184" r="8" fill="#10282f"/><circle cx="20" cy="184" r="8" fill="#10282f"/><circle cx="0" cy="160" r="12" fill="#f0522b"/></g></svg><div class="row"><button class="b" id="push">Push it</button><button class="b" id="pid" aria-pressed="true">Controller on</button></div><div role="status" id="ps">Give it a push and watch the cart catch it.</div></div>
+<div><h3>Inverted pendulum on a cart</h3><p>A cart that slides along a rail and balances a rod on its own. An encoder reads the angle, and an Arduino runs a PID loop that tells a stepper motor which way to go. Team of three.</p><p>Motor speed was the main thing holding it back. Our next step would be a higher supply voltage or a DC motor.</p><p class="tools">Arduino, PID control, NEMA 17 stepper, DRV8825 driver, rotary encoder</p><div class="ph"><img src="pend.jpg" alt="The pendulum rig on its aluminum rail, with a hand steadying the rod" loading="lazy"><img src="pend-wiring.jpg" alt="Arduino Uno wired to a motor driver and encoder on a breadboard" loading="lazy"></div></div></article>
+<article data-k="machines"><div class="demo"><svg viewBox="0 0 400 200" aria-hidden="true"><defs><path id="bl" d="M20 128C40 92 90 84 140 92C230 104 320 122 384 134C320 146 230 152 140 156C80 158 36 154 20 128z"/><clipPath id="done"><rect id="shine" height="200"/></clipPath></defs><path d="M0 176h400v10H0z" fill="#10282f"/><use href="#bl" fill="#8fa9b1"/><use href="#bl" fill="#f4fafb" clip-path="url(#done)"/><g id="gan"><path d="M-34 176V34H34V176H22V46H-22V176z" fill="#f0522b"/><rect x="-40" y="26" width="80" height="16" fill="#c93c19"/><rect id="arm" x="-7" y="42" width="14" height="40" fill="#dbe9ec"/><rect id="pad" x="-18" y="80" width="36" height="14" rx="5" fill="#10282f"/><circle cx="-28" cy="178" r="8" fill="#10282f"/><circle cx="28" cy="178" r="8" fill="#10282f"/></g></svg><label for="gp">Move the gantry along the mould<input id="gp" type="range" min="40" max="360" value="110"></label><div role="status" id="gps"></div></div>
+<div><h3>Automated polisher for wind turbine blade moulds</h3><p>Polishing a mould this size by hand is slow and uneven. We designed a gantry that rolls along the mould on rails while 12 pneumatic cylinders press 12 polishers onto its curves.</p><p>I led the team of three, owned the mechanical design in SolidWorks and coordinated how we picked components.</p><p class="tools">SolidWorks, technical drawings, pneumatics, prototyping, team lead</p></div></article>
+<article data-k="software"><div class="demo"><div class="mt"><b>Resident</b><b>Wants, in order</b><b>Matched to</b><span>Ada</span><span>North, West, East</span><b id="r0"></b><span>Ben</span><span>North, East, West</span><b id="r1"></b><span>Cleo</span><span>West, North, East</span><b id="r2"></b></div><div class="row"><button class="b" id="nx">Next step</button></div><div role="status" id="mts"></div></div>
+<div><h3>Matching residents to hospital programs</h3><p>Residents rank programs, programs rank residents, and the algorithm finds a match where no pair would rather swap. It mirrors how CaRMS places medical residents in Canada.</p><p>I wrote the Gale-Shapley algorithm four times, in four very different languages, and checked them all against the same tests.</p><p class="tools">Java, Go, Prolog, Scheme</p></div></article>
+<article data-k="software"><div class="demo"><div class="phone"><h4>Identify a pill</h4><div class="shot"><div class="pill" id="pill"></div></div><div class="row"><button class="b" id="m1">Clear photo</button><button class="b q" id="m2">Blurry photo</button></div><div role="status" id="ms">Pick a photo to scan.</div></div></div>
+<div><h3>MedMatch, a pill identifier for pharmacies</h3><p>Pharmacy staff photograph a loose pill and the app suggests likely matches, checked against Health Canada's drug database. A pharmacist always makes the final call, and the app refuses to guess when it isn't confident. I designed the image recognition pipeline, including how it handles damaged or partial pills.</p><p>In our pilot of 47 cases at two pharmacy locations, 78% were resolved in under 60 seconds. Built by a team of three.</p><p class="tools">React Native, Expo, TypeScript, Express.js, Google Gemini, SQLite</p><div class="ph w"><img src="med.jpg" alt="Four MedMatch screens: scan a pill, results, low confidence warning, and confirmation log" loading="lazy"></div></div></article>
+<article data-k="software"><div class="demo"><div class="phone"><h4>This week</h4><label><input type="checkbox" class="hw" id="h1">Lab report</label><label><input type="checkbox" class="hw" id="h2">UML diagram</label><h4>Study group requests</h4><div class="row" id="req"></div><div role="status" id="hs">2 tasks left, 1 member</div></div></div>
+<div><h3>StudyHub, an Android app for students</h3><p>Courses, assignments, deadlines and study groups in one app. Admins manage accounts and categories, students track their work, and group leaders accept or reject requests to join. I worked on role-based access and keeping each user's data separate. Built over a term by a team of five.</p><p class="tools">Kotlin, Jetpack Compose, SQLite, Android Studio, GitHub, UML</p></div></article>
+<article data-k="electronics"><div class="demo"><div class="row" id="tags"></div><ul class="inv" id="inv"></ul><div role="status" id="rs">Tap a tag to scan the item in or out.</div></div>
+<div><h3>RFID inventory tracker</h3><p>A scanner box that reads tagged items and updates an online inventory over Wi-Fi. We designed it for a team at Shared Services Canada that wanted to know what it had, where it was and what had changed. Team of six, taken through three prototypes.</p><p class="tools">ESP8266, Arduino, RFID, Snipe-IT, laser-cut MDF</p><div class="ph"><img src="rfid.jpg" alt="RFID reader wired to a small screen that says Scan Tag" loading="lazy"></div></div></article>
+<article data-k="simulation"><div class="demo"><svg viewBox="0 0 400 200" aria-hidden="true"><rect x="150" width="100" height="30" fill="#dbe9ec"/><rect x="80" y="30" width="240" height="18" fill="#10282f"/><g id="can"><rect x="164" y="70" width="72" height="112" rx="8" fill="#f4fafb"/><path d="M200 70h28a8 8 0 0 1 8 8v96a8 8 0 0 1-8 8h-28z" fill="#b9ced4"/><rect x="164" y="102" width="72" height="42" fill="#10282f"/></g><path id="jl" d="M112 48h24v66h20v34h-44z" fill="#f0522b"/><path id="jr" d="M288 48h-24v66h-20v34h44z" fill="#f0522b"/></svg><label for="gf">Grip force: <span id="gv"></span> N<input id="gf" type="range" min="0" max="30" step="0.5" value="8"></label><div role="status" id="gs"></div></div>
+<div><h3>Force control for a robotic gripper</h3><p>How hard should a gripper squeeze a full soda can? We modelled the motor, gears, rack and contact force, then designed an optimal controller that settles at 16.39 N with no overshoot while staying within the motor's limits. A simulation study by a team of three.</p><p class="tools">MATLAB, state-space modelling, LQR control</p></div></article>
+<article data-k="electronics"><div class="demo"><div class="row" id="leds" style="justify-content:center"></div><div class="row" style="justify-content:center"><button class="b" id="go">Start game</button></div><div role="status" id="ls" style="text-align:center">Watch the lights, then repeat the pattern.</div></div>
+<div><h3>Firmware for an STM32 board</h3><p>Drivers and small apps built up over a term with a lab partner: an alarm, a calculator, a clock, the games Memory and Linear Pong, an environment monitor and a motor speed controller. Each app runs on a driver layer that hides the hardware.</p><p class="tools">C, ARM assembly, STM32CubeIDE, I2C, SPI, ADC, timers, interrupts</p></div></article>
+<article data-k="simulation"><div class="demo"><svg viewBox="0 0 400 220" aria-hidden="true"><g id="flow" fill="none" stroke="#fff" stroke-width="3" opacity=".7"></g><g id="wing"><path id="foil" fill="#10282f"/></g><path id="lift" stroke="#f0522b" stroke-width="7" fill="none"/></svg><label for="aa">Angle of attack: <span id="av"></span><input id="aa" type="range" min="-4" max="22" value="5"></label><div role="status" id="as"></div></div>
+<div><h3>Comparing airfoils in simulation and in the wind tunnel</h3><p>I ran a symmetric NACA 0009 and a cambered NACA 2415 through panel-method software, then compared lift, stall and pitching moment with thin airfoil theory and published wind tunnel data. The takeaway: panel methods hold up well below stall and get unreliable close to it.</p><p class="tools">XFLR5, JavaFoil, convergence and Reynolds number studies</p></div></article>
+<article data-k="simulation"><div class="demo"><canvas id="ven" aria-label="Water particles speeding up through a narrow throat" role="img"></canvas><label for="vt">Throat width: <span id="vv"></span><input id="vt" type="range" min="35" max="100" value="55"></label><div role="status" id="vs"></div></div>
+<div><h3>Water flow through a Venturi tube</h3><p>I simulated laminar and turbulent flow through a narrowing pipe, then tested how much the answer depended on mesh size and on Reynolds number.</p><p class="tools">STAR-CCM+, k-epsilon turbulence model, mesh studies</p></div></article>
+<article data-k="machines"><div class="shots"><img src="nail2.jpg" alt="The printed file holder with its handle, next to the finger brace" loading="lazy"><img src="nail1.jpg" alt="Side view of the file holder with a nail file clamped in place" loading="lazy"></div>
+<div><h3>Nailed-It, a one-handed nail file</h3><p>Our client has limited movement in one hand. We interviewed her, then designed a file holder and a portable finger brace that let her file her nails on her own terms, and refined them through several prototypes. Team of five.</p><p class="tools">SolidWorks, 3D printing, resin parts, user testing</p></div></article>
+</div></section>
+<style>
+.more{background:var(--floor);padding-block:clamp(36px,5vw,68px)}
+.more ul{list-style:none;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px clamp(24px,4vw,60px)}
+.more h3{font-size:21px}.more p{margin-top:8px}
+@media(max-width:600px){.more ul{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="more" id="more"><div class="in"><h2>More projects</h2><ul>
+<li data-k="simulation"><h3>Linkage motion simulation</h3><p>Solved the loop equations of a crank-driven pump mechanism, then plotted its position, speed, torque and flow over a full turn. Done with a partner.</p><p class="tools">MATLAB, mechanism kinematics</p></li>
+<li data-k="electronics"><h3>Arithmetic unit and simple CPU</h3><p>An arithmetic logic unit built up from a 4-bit register, followed by the control unit for a small processor.</p><p class="tools">Quartus II, Altera DE2-115 FPGA board</p></li>
+<li data-k="software"><h3>Card game in C++</h3><p>A multiplayer game split into cards, deck, board, players and rules. Group project.</p><p class="tools">C++, object-oriented design</p></li>
+<li data-k="machines"><h3>Balsa wood truss bridge</h3><p>Designed and built to span 750 mm and carry as much load as possible on a fixed supply of balsa. We checked every member for strength and buckling. Group project.</p><p class="tools">Truss analysis, balsa construction</p></li>
+<li data-k="machines"><h3>How a corkscrew works</h3><p>A first-year study of the mechanism, parts and materials of a winged corkscrew.</p><p class="tools">Mechanism and materials analysis</p></li>
+</ul></div></section></main>
+<style>
+.sk{background:var(--wall);color:#fff;padding-block:clamp(36px,5vw,68px)}
+.sk .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:28px 40px;margin-top:28px}
+.sk h3{font-size:20px}.sk p{margin-top:8px}
+footer{padding-block:clamp(36px,5vw,60px)}footer p{margin-top:12px;font-size:19px}footer a{display:inline-block;padding-block:8px;overflow-wrap:anywhere}
+</style>
+<style>.xp{padding-block:clamp(36px,5vw,68px)}.xp ul{list-style:none;padding:0;margin:24px 0 0}.xp li{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,2fr) minmax(0,1.4fr);gap:4px 24px;padding:16px 0;border-top:1px solid var(--line)}.xp b{font-size:19px;line-height:1.3}.xp li p{grid-column:1/-1;color:var(--mut)}.mt{display:grid;grid-template-columns:auto 1fr auto;gap:10px 16px;font-size:15px}@media(max-width:600px){.xp li{grid-template-columns:minmax(0,1fr)}}</style>
+<section class="in xp" id="experience"><h2>Experience</h2><ul>
+<li><b>Community Advisor</b><span>University of Ottawa</span><span>January 2026 to present</span><p>I mentor residents, resolve conflicts and run community initiatives.</p></li>
+<li><b>Valet</b><span>Fairmont Château Laurier</span><span>May 2025 to present</span><p>I manage guest vehicles and solve logistics problems under time pressure.</p></li>
+<li><b>Barista</b><span>Fairmont Château Laurier</span><span>May 2024 to October 2024</span></li>
+<li><b>Crew member</b><span>McDonald's</span><span>June 2022 to May 2024</span></li></ul>
+<h2 style="margin-top:56px">Education</h2><ul><li><b>BASc, Mechanical Engineering and Computing Technologies</b><span>University of Ottawa</span><span>September 2022 to April 2027 (expected)</span><p>Admission scholarship of $4,000.</p></li></ul></section>
+<section class="sk" id="skills"><div class="in"><h2>Skills</h2><div class="g">
+<div><h3>Design and simulation</h3><p>SolidWorks, Onshape, MATLAB, STAR-CCM+, XFLR5</p></div>
+<div><h3>Software</h3><p>Python, Java, Kotlin, TypeScript, C and C++, Go, Prolog, Scheme, React Native</p></div>
+<div><h3>Electronics</h3><p>STM32, Arduino, ESP8266, circuit design, soldering, Quartus II</p></div>
+<div><h3>Workshop</h3><p>3D printing, laser cutting, lathe, welding</p></div>
+</div></div></section>
+<footer id="contact"><div class="in"><h2>Contact</h2><p>I'm looking for new graduate roles in mechanical engineering and software development.</p><p><a href="mailto:jordan.guetchom@gmail.com">jordan.guetchom@gmail.com</a><br><a href="https://www.linkedin.com/in/jordan-guetchom-00a6802a7">LinkedIn profile</a></p></div></footer>
+<script>{
+const $=i=>document.getElementById(i),calm=matchMedia('(prefers-reduced-motion:reduce)').matches,wait=t=>new Promise(r=>setTimeout(r,t));
+const crane=()=>{const x=+$('cx').value,t=+$('ct').value/100,k=.27+.73*t,floor=450-66*k,y=floor-(floor-210)*$('cy').value/100;
+$('trol').setAttribute('transform',`translate(${x})`);$('load').setAttribute('transform',`translate(0 ${y})`);$('tire').setAttribute('transform',`scale(1 ${k})`);$('grip').setAttribute('transform',`translate(0 ${-66*k})`);$('cable').setAttribute('d',`M0 130V${y-66*k-10}`);
+const dx=x-478,dy=y-318;$('cs').textContent=Math.abs(dx)<9&&Math.abs(dy)<9&&t>.94?'Mounted. No heavy lifting by hand.':$('cy').value<5?'Get the tire onto the dashed ring: lift it, turn it upright, then line it up.':t<.94?'Good lift. Now turn the tire until it is fully upright.':Math.abs(dx)>=9?`Move the trolley ${dx<0?'right':'left'}.`:`Go ${dy<0?'down':'up'} a little.`};
+for(const i of['cx','cy','ct'])$(i).addEventListener('input',crane);
+let run=0;$('auto').onclick=async()=>{const me=++run,go=async(i,to)=>{const e=$(i),a=+e.value;if(!calm)for(let n=1;n<=40;n++){if(me!==run)return;e.value=a+(to-a)*n/40;crane();await wait(16)}if(me===run){e.value=to;crane()}};await go('cy',50);await go('ct',100);await go('cx',478);await go('cy',38)};
+for(const i of['cx','cy','ct'])$(i).addEventListener('pointerdown',()=>run++);crane();
+const kinds=[['all','All'],['machines','Machines'],['software','Software'],['electronics','Electronics'],['simulation','Simulation']];
+$('fil').innerHTML=kinds.map(([k,n])=>`<button class="b" data-f="${k}" aria-pressed="${k==='all'}">${n}</button>`).join('');
+$('fil').onclick=e=>{const f=e.target.dataset.f;if(!f)return;for(const b of $('fil').children)b.setAttribute('aria-pressed',b.dataset.f===f);for(const a of document.querySelectorAll('[data-k]'))a.hidden=f!=='all'&&a.dataset.k!==f;$('more').hidden=!document.querySelector('#more [data-k]:not([hidden])')};
+$('m1').onclick=()=>{$('pill').style.filter='';$('ms').textContent='Likely match found. A pharmacist checks it before anyone relies on it.'};
+$('m2').onclick=()=>{$('pill').style.filter='blur(9px)';$('ms').textContent='Not confident enough to guess. Please retake the photo.'};
+let mem=1,ppl=['Sam','Maya'];const hub=()=>{const n=[...document.querySelectorAll('.hw')].filter(c=>!c.checked).length;$('hs').textContent=`${n||'No'} task${n===1?'':'s'} left, ${mem} member${mem===1?'':'s'}`;$('req').innerHTML=ppl.length?`<span>${ppl[0]} wants to join</span><button class="b" data-y="1">Accept</button><button class="b q" data-y="0">Decline</button>`:'<span>No more requests</span>'};
+$('req').onclick=e=>{const y=e.target.dataset.y;if(y===undefined)return;mem+=+y;ppl.shift();hub()};document.querySelectorAll('.hw').forEach(c=>c.onchange=hub);hub();
+let P={a:.02,w:0,x:0,v:0},ctl=true,pvis=false,pl=0;const pdraw=()=>{$('cart').setAttribute('transform',`translate(${200+P.x*110})`);$('rod').setAttribute('transform',`translate(0 160) rotate(${P.a*57.3})`)};
+const pstep=dt=>{if(Math.abs(P.a)>=1.5){P.a=Math.sign(P.a)*1.5;P.w=0;P.v=0;return}const u=ctl?Math.max(-45,Math.min(45,38.9*P.a+8.76*P.w+4.13*P.x+5.51*P.v)):-3*P.v;P.w+=(19.6*Math.sin(P.a)-2*u*Math.cos(P.a))*dt;P.a+=P.w*dt;P.v+=u*dt;P.x+=P.v*dt;if(Math.abs(P.x)>1.35){P.x=Math.sign(P.x)*1.35;P.v=0}if(Math.abs(P.a)>=1.5)$('ps').textContent='It fell. Push it to stand it back up.'};
+const ptick=t=>{if(!pvis)return;const d=Math.min((t-pl)/1000,.05);pl=t;for(let i=0;i<10;i++)pstep(d/10);pdraw();requestAnimationFrame(ptick)};
+$('push').onclick=()=>{if(Math.abs(P.a)>=1.5){P={a:.02,w:0,x:0,v:0};$('ps').textContent=ctl?'Standing again.':'Standing for now. Turn the controller on to keep it up.';}else{P.w+=Math.random()<.5?-1.3:1.3;$('ps').textContent=ctl?'The cart moves under the rod to catch it.':'No controller, so nothing catches it.'}if(calm){for(let i=0;i<4000;i++)pstep(.001);pdraw()}};
+$('pid').onclick=()=>{ctl=!ctl;$('pid').setAttribute('aria-pressed',ctl);$('pid').textContent=ctl?'Controller on':'Controller off';if(Math.abs(P.a)<1.5)$('ps').textContent=ctl?'The controller has it.':'Controller off. It will not stay up for long.'};
+const pio=new IntersectionObserver(e=>{const n=e[0].isIntersecting;if(n&&!pvis&&!calm){pvis=true;pl=performance.now();requestAnimationFrame(ptick)}else if(!n)pvis=false});pio.observe($('cart').ownerSVGElement);pdraw();
+let best=0;const pol=()=>{const x=+$('gp').value;$('gan').setAttribute('transform',`translate(${x})`);const T=[[40,104],[70,93],[110,89],[150,93],[230,105],[320,122],[360,130]],n=Math.max(1,T.findIndex(p=>p[0]>=x)),A=T[n-1],B=T[n],y=A[1]+(B[1]-A[1])*(x-A[0])/(B[0]-A[0])-13;$('pad').setAttribute('y',y);$('arm').setAttribute('height',y-40);best=Math.max(best,x+18);$('shine').setAttribute('width',best);const p=Math.min(100,Math.round((best-20)/358*100));$('gps').textContent=p>=100?'Whole mould polished.':`${p}% polished. Slide it to the tip.`};$('gp').oninput=pol;pol();
+const steps=[['Ada asks North. It has a free spot, so she holds it.',['North','','']],['Ben asks North. North prefers Ben, so Ada loses her spot.',['','North','']],['Cleo asks West. It has a free spot, so she holds it.',['','North','West']],['Ada asks West, her second choice. West prefers Ada, so Cleo loses her spot.',['West','North','']],['Cleo asks North. North prefers Ben, so she is turned down.',['West','North','']],['Cleo asks East and gets the spot. Everyone is matched and no pair would rather swap.',['West','North','East']]];let st=-1;
+const mat=()=>{const[t,m]=steps[st]||['Each program has one spot. Step through to see who ends up where.',['','','']];$('mts').textContent=t;m.forEach((v,i)=>$('r'+i).textContent=v||'none');$('nx').textContent=st===5?'Start over':'Next step'};$('nx').onclick=()=>{st=st===5?-1:st+1;mat()};mat();
+const items=[['Laptop',1],['Monitor',1],['Router',0],['Keyboard',1]];const inv=()=>{$('inv').innerHTML=items.map(([n,i])=>`<li><span>${n}</span><b>${i?'In stock':'Checked out'}</b></li>`).join('')};
+$('tags').innerHTML=items.map(([n],i)=>`<button class="b" data-i="${i}">${n} tag</button>`).join('');$('tags').onclick=e=>{const i=e.target.dataset.i;if(i===undefined)return;items[i][1]^=1;inv();$('rs').textContent=`Beep. ${items[i][0]} scanned ${items[i][1]?'in':'out'}, ${items.filter(a=>a[1]).length} of 4 in stock.`};inv();
+const grip=()=>{const f=+$('gf').value,ok=f>=16.39,g=f?0:10;$('gv').textContent=f.toFixed(1);$('jl').setAttribute('transform',`translate(${8-g-(f<4?4:0)})`);$('jr').setAttribute('transform',`translate(${g-8+(f<4?4:0)})`);$('can').setAttribute('transform',`translate(0 ${ok?0:18-f*.6})`);$('gs').textContent=!ok?'The full can slips. It needs at least 16.39 N.':f<=18?'Just enough. This is where our controller settles.':'It holds, but the extra force only works the motor harder.'};$('gf').oninput=grip;grip();
+const cols=['#ff7a52','#ffe08a','#8fe0f0','#ffffff'];$('leds').innerHTML=cols.map((c,i)=>`<button class="led" style="--c:${c}" data-l="${i}" aria-label="Light ${i+1}"></button>`).join('');
+let seq=[],at=0,live=false;const blink=async i=>{const l=$('leds').children[i];l.classList.add('on');await wait(380);l.classList.remove('on');await wait(160)};
+const round=async()=>{live=false;at=0;seq.push(Math.random()*4|0);$('ls').textContent=`Round ${seq.length}. Watch.`;await wait(500);for(const i of seq)await blink(i);live=true;$('ls').textContent='Your turn.'};
+$('go').onclick=async()=>{$('go').disabled=true;seq=[];await round()};
+$('leds').onclick=async e=>{const i=e.target.dataset.l;if(i===undefined||!live)return;if(+i!==seq[at]){live=false;$('ls').textContent=`Wrong light. You cleared ${seq.length-1} round${seq.length===2?'':'s'}.`;$('go').disabled=false;$('go').textContent='Play again';return}if(++at===seq.length){live=false;blink(+i);await wait(600);round()}else blink(+i)};
+const m=.02,p=.4,th=.15,u=[],lo=[];for(let i=0;i<=40;i++){const x=(1-Math.cos(Math.PI*i/40))/2,y=5*th*(.2969*Math.sqrt(x)-.126*x-.3516*x**2+.2843*x**3-.1036*x**4),c=x<p?m/p**2*(2*p*x-x*x):m/(1-p)**2*(1-2*p+2*p*x-x*x);u.push([x,c+y]);lo.unshift([x,c-y])}
+$('foil').setAttribute('d','M'+[...u,...lo].map(([x,y])=>((x-.3)*230).toFixed(1)+' '+(-y*230).toFixed(1)).join('L')+'Z');
+const wing=()=>{const a=+$('aa').value,st=a>18,cl=a<=10?.11*(a+2.08):1.33+.11*(a-10)-.0064*(a-10)**2;$('av').textContent=a+'°';$('wing').setAttribute('transform',`translate(170 122) rotate(${a})`);
+let h='';for(const y0 of[-88,-66,-46,46,66,88]){let d='';for(let x=0;x<=400;x+=10){const q=(x-190)/110,b=Math.exp(-q*q),top=y0<0;let y=122+y0+(top?-b*10:b*4)+Math.tanh((x-170)/130)*a*.9*Math.exp(-Math.abs(y0)/110);if(st&&top&&x>210)y+=Math.sin(x/11+y0)*(x-210)/190*13-(x-210)*.12;d+=(x?'L':'M')+x+' '+y.toFixed(1)}h+=`<path d="${d}"/>`}$('flow').innerHTML=h;
+const L=st?26:cl*46;$('lift').setAttribute('d',Math.abs(L)<8?'':`M170 116V${116-L}m-10 ${L>0?12:-12}l10 ${L>0?-12:12}l10 ${L>0?12:-12}`);
+$('as').textContent=st?'Stalled. The flow lets go of the top and lift drops.':`Lift coefficient about ${cl.toFixed(2)}. ${a<15?'Tilt it past 18° to see it stall.':'Close to stall now.'} NACA 2415, simplified from my results.`};$('aa').oninput=wing;wing();
+const cv=$('ven'),g=cv.getContext('2d');let W=0,H=200,seen=false,last=0;const pts=Array.from({length:110},()=>({x:Math.random(),r:Math.random()*1.8-.9}));
+const half=x=>{const k=$('vt').value/100,b=Math.exp(-(((x-.5)/.13)**4));return .42*(1-(1-k)*b)};
+const paint=()=>{const c=(x)=>[x*W,half(x)*H];g.clearRect(0,0,W,H);g.beginPath();for(let i=0;i<=80;i++){const[x,h]=c(i/80);g[i?'lineTo':'moveTo'](x,H/2-h)}for(let i=80;i>=0;i--){const[x,h]=c(i/80);g.lineTo(x,H/2+h)}g.fillStyle='#dff0f4';g.fill();g.strokeStyle='#10282f';g.lineWidth=5;g.stroke();
+for(const q of pts){const v=(.42/half(q.x))**2;g.strokeStyle=v>1.6?'#f0522b':'#1b6f87';g.lineWidth=4;g.lineCap='round';g.beginPath();const y=H/2+q.r*half(q.x)*H*.92;g.moveTo(q.x*W,y);g.lineTo(q.x*W-Math.min(4+v*3,30),y);g.stroke()}};
+const tick=t=>{if(!seen)return;const dt=Math.min((t-last)/1000,.05);last=t;for(const q of pts){q.x+=dt*.09*Math.min((.42/half(q.x))**2,9);if(q.x>1){q.x=0;q.r=Math.random()*1.8-.9}}paint();requestAnimationFrame(tick)};
+const vt=()=>{const k=$('vt').value/100;$('vv').textContent=Math.round(k*100)+'% of the pipe';$('vs').textContent=k>.98?'Same width all the way, so the speed stays the same.':`Water moves about ${(1/k**2).toFixed(1)} times faster in the throat, and the pressure there drops.`;paint()};
+const size=()=>{const d=devicePixelRatio||1;W=cv.clientWidth;if(!W)return;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);paint()};
+const ro=new ResizeObserver(size);ro.observe(cv);$('vt').oninput=vt;size();vt();
+const io=new IntersectionObserver(e=>{const now=e[0].isIntersecting;if(now&&!seen&&!calm){seen=true;last=performance.now();requestAnimationFrame(tick)}else if(!now)seen=false});io.observe(cv);
+}</script>
+</body></html>
