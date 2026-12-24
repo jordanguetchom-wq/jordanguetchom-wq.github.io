@@ -8,7 +8,7 @@
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth;scroll-padding-top:56px}
+html{scroll-behavior:smooth;scroll-padding-top:52px}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Archivo,Helvetica,Arial,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
 h1,h2,h3{margin:0;font-weight:800;font-stretch:112%;letter-spacing:-.018em;line-height:1.05;text-wrap:balance}
 h1{font-size:clamp(42px,6.2vw,80px)}
@@ -22,7 +22,7 @@ svg text{font-size:max(var(--fs,16px),calc(13.5px*var(--u,1)))}
 .nw{white-space:nowrap}
 button,input{font:inherit;color:inherit}
 [hidden]{display:none!important}
-.in{max-width:1240px;margin-inline:auto;padding-inline:max(5vw,16px)}
+.in{max-width:1240px;margin-inline:auto;padding-inline:max(calc(var(--vw,100vw)*.05),16px)}
 @media(min-width:1380px){.in{padding-inline:0}}
 .meta{margin-top:10px;font-weight:600;opacity:.9}
 .tools{margin-top:18px;font-size:15px;font-weight:600;opacity:.9}
@@ -194,12 +194,12 @@ figcaption{margin-top:8px;font-size:15px;font-weight:600;opacity:.9}
 
 /* colour-block grid */
 .grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr))}
-.cell{padding:clamp(34px,4.2vw,64px) max(5vw,16px);display:grid;align-items:start}
+.cell{padding:clamp(34px,4.2vw,64px) max(calc(var(--vw,100vw)*.05),16px);display:grid;align-items:start}
 .cell>div{width:100%;max-width:1240px;margin-inline:auto}
 .w5{grid-column:span 5}.w6{grid-column:span 6}.w7{grid-column:span 7}.w12{grid-column:span 12}
 @media(min-width:901px){.w5,.w6,.w7{padding-inline:clamp(24px,3.6vw,56px)}
-  .cell.edge{padding-left:max(5vw,calc((100vw - 1240px)/2))}
-  .cell.end{padding-right:max(5vw,calc((100vw - 1240px)/2))}}
+  .cell.edge{padding-left:max(calc(var(--vw,100vw)*.05),calc((var(--vw,100vw) - 1240px)/2))}
+  .cell.end{padding-right:max(calc(var(--vw,100vw)*.05),calc((var(--vw,100vw) - 1240px)/2))}}
 @media(max-width:900px){.cell{grid-column:1/-1}}
 .cell svg:not(.lcd svg){margin-top:18px}
 .cell .say{margin-top:10px}

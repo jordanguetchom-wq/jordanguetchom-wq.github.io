@@ -37,6 +37,9 @@ const animate = (node, step) => {
   }).observe(node);
 };
 
+// page width without the scrollbar, so the colour blocks line up with everything else
+new ResizeObserver(() => document.documentElement.style.setProperty('--vw', document.documentElement.clientWidth + 'px')).observe(document.documentElement);
+
 // keep labels inside drawings readable when the drawing shrinks on a phone
 const fit = new ResizeObserver(list => list.forEach(({ target: t, contentRect: r }) => r.width && t.style.setProperty('--u', (t.viewBox.baseVal.width / r.width).toFixed(3))));
 $$('#truss,#tun,#mat,#ac,#pu').forEach(s => fit.observe(s));
