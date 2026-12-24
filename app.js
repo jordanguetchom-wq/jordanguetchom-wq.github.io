@@ -41,6 +41,35 @@ const animate = (node, step) => {
 const fit = new ResizeObserver(list => list.forEach(({ target: t, contentRect: r }) => r.width && t.style.setProperty('--u', (t.viewBox.baseVal.width / r.width).toFixed(3))));
 $$('#truss').forEach(s => fit.observe(s));
 
+// drawings glide to where the slider is instead of jumping there
+const glide = (range, draw) => {
+  let now = +range.value, busy = false;
+  const step = () => {
+    const to = +range.value; now += (to - now) * .16;
+    if (Math.abs(to - now) < (range.max - range.min) * .002) { now = to; busy = false; } else requestAnimationFrame(step);
+    draw(now);
+  };
+  range.addEventListener('input', () => { if (calm) return draw(now = +range.value); if (!busy) { busy = true; requestAnimationFrame(step); } });
+  draw(now);
+};
+
+/* ---------- the background melts from one project's colour to the next ---------- */
+{
+  const spots = $$('[data-tone]').map(n => ({ n, c: n.dataset.tone.match(/\w\w/g).map(h => parseInt(h, 16)) }));
+  let due = false;
+  const tone = () => {
+    due = false;
+    const mid = innerHeight * .55, reach = innerHeight * .34; let c = spots[0].c;
+    for (const s of spots.slice(1)) {
+      const q = clamp((mid - s.n.getBoundingClientRect().top + reach) / (2 * reach), 0, 1), e = q * q * (3 - 2 * q);
+      c = c.map((v, i) => v + (s.c[i] - v) * e);
+    }
+    document.documentElement.style.setProperty('--tone', `rgb(${c.map(Math.round).join()})`);
+  };
+  const ask = () => { if (!due) { due = true; requestAnimationFrame(tone); } };
+  addEventListener('scroll', ask, { passive: true }); addEventListener('resize', ask); tone();
+}
+
 /* ---------- the tool wall: lift an object off, then go to its project ---------- */
 $('.wall').addEventListener('click', e => {
   const a = e.target.closest('.tool');
@@ -51,14 +80,14 @@ $('.wall').addEventListener('click', e => {
     s.scrollIntoView(); try { history.replaceState(null, '', a.getAttribute('href')); } catch {}
     head.tabIndex = -1; head.style.outline = 'none'; head.focus({ preventScroll: true });
     setTimeout(() => a.classList.remove('taken'), 1200);
-  }, calm ? 0 : 240);
+  }, calm ? 0 : 200);
 });
 
 /* ---------- tire handler: one slider runs the whole lift ---------- */
 {
   const r = $('#cx'), part = (p, a, b) => { const q = clamp((p - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); };
-  const draw = () => {
-    const p = +r.value, k = .27 + .73 * part(p, 30, 58), floor = 450 - 66 * k;
+  const draw = p => {
+    const k = .27 + .73 * part(p, 30, 58), floor = 450 - 66 * k;
     const X = 232 + 246 * part(p, 56, 90), Y = floor - (floor - 210) * (.5 * part(p, 0, 34)) + (318 - (floor - (floor - 210) * .5)) * part(p, 88, 100);
     $('#trol').setAttribute('transform', `translate(${n1(X)})`);
     $('#load').setAttribute('transform', `translate(0 ${n1(Y)})`);
@@ -67,7 +96,7 @@ $('.wall').addEventListener('click', e => {
     $('#cable').setAttribute('d', `M0 130V${n1(Y - 66 * k - 10)}`);
     say('#cs', p < 3 ? 'Drag to lift the wheel onto the machine.' : p < 32 ? 'Lifting.' : p < 58 ? 'Turning it upright.' : p < 90 ? 'Moving it over.' : p < 100 ? 'Lining it up with the hub.' : 'Mounted, with no lifting by hand.');
   };
-  r.addEventListener('input', draw); draw();
+  glide(r, draw);
 }
 
 /* ---------- inverted pendulum ----------
@@ -137,8 +166,8 @@ $('.wall').addEventListener('click', e => {
   const sag = Math.min(...U.filter((_, i) => i % 2)), top = Math.max(...force.map(Math.abs));
 
   const load = $('#bl');
-  const draw = () => {
-    const P = +load.value, broke = P >= 488, amp = P / 488 * 16 / -sag;
+  const draw = P => {
+    const broke = P >= 488, amp = P / 488 * 16 / -sag;
     const at = (k, side) => {
       let [x, y] = J[k], px = 60 + x * 110 + U[id(k)] * amp, py = 286 - y * 110 - U[id(k) + 1] * amp;
       if (broke) { // each half swings down about its support
@@ -161,10 +190,10 @@ $('.wall').addEventListener('click', e => {
     const y = broke ? at('t3', -1)[1] - 8 : at('t4', 1)[1] - 8;
     h += `<g transform="translate(500 ${n1(y)})"><rect x="-128" y="-12" width="256" height="12" fill="#a87a3c"/><rect x="-34" y="-62" width="68" height="50" fill="#c89a5a"/><rect x="12" y="-62" width="22" height="50" fill="#a87a3c"/><rect x="-52" y="-200" width="104" height="138" fill="#10282f"/></g>`;
     $('#truss').innerHTML = h;
-    $('#bl-v').textContent = `${P} N, about ${Math.round(P / 9.81)} kg`;
+    $('#bl-v').textContent = `${Math.round(P)} N, about ${Math.round(P / 9.81)} kg`;
     say('#bst', broke ? 'It breaks here, like the real one did.' : 'Red members are squeezed. Teal members are stretched.');
   };
-  load.addEventListener('input', draw); draw();
+  glide(load, draw);
 }
 
 /* ---------- STM32 memory game: same rules and timing as our board ---------- */
