@@ -28,6 +28,9 @@ export function sameThing(a, b) {
         return x.number && y.number ? x.number === y.number : sameDay;
     if (x.type === "final")
         return true;
+    const digits = (words) => words.filter((w) => /^\d+$/.test(w)), [m, n] = [digits(x.words), digits(y.words)];
+    if (m.length && n.length && !m.some((d) => n.includes(d)))
+        return false; // "Ch. 2 quiz" and "Ch. 6 quiz"
     const shared = x.words.filter((w) => y.words.includes(w)).length, all = new Set([...x.words, ...y.words]).size;
     if (all === 0)
         return sameDay || x.type === "exam"; // "Midterm" twice is one midterm. "Quiz" twice is two quizzes.

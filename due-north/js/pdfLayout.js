@@ -3,6 +3,7 @@
 // A PDF only stores bits of text and where each one sits on the page. If a table is drawn with lines, the boxes
 // say which cell each bit belongs to (see drawnTables.ts). If it isn't, the white space between columns has to do.
 import { readHeader, readHeadings } from "./columns.js";
+import { carriesOn } from "./cutText.js";
 import { findTables, turnPoint } from "./drawnTables.js";
 export function turnText(item, by) {
     const [a, b, c, d, x, y] = item.transform;
@@ -54,9 +55,11 @@ export function layOut(pages, rules = []) {
     let loose = [], before = null;
     const addLoose = () => { if (loose.length)
         out.push(fromSpacing(loose)); loose = []; };
-    pages.forEach((page, n) => {
+    withoutMargins(pages).forEach((page, n) => {
         const tables = findTables(rules[n] ?? []), inside = new Map(tables.map((t) => [t, []]));
         const lines = linesOf(tables.length ? page.filter((item) => !item.str.trim() || !inside.get(tables.find((t) => isInside(t, item)))?.push(item)) : page);
+        if (lines.length && loose.length && carriesOn(textOf(loose.at(-1)), textOf(lines[0])))
+            lines[0].gapBefore = false; // a sentence that goes on over the page
         for (const table of tables) {
             if (!inside.get(table).length)
                 continue;
@@ -70,6 +73,14 @@ export function layOut(pages, rules = []) {
     });
     addLoose();
     return out.join("\n\n");
+}
+/** Leave out what's printed at the top or bottom of every page, or it ends up in the middle of a table or a sentence. */
+function withoutMargins(pages) {
+    const edges = pages.map((page) => { const lines = linesOf(page); return [...lines.slice(0, 2), ...lines.slice(2).slice(-2)].map((l) => ({ y: l.y, key: textOf(l).replace(/\d+/g, "#"), isKept: /\b(?:week|due)\b/i.test(textOf(l)) || !!readHeader(cellsOf(l).map((c) => c.text)) })); });
+    return pages.map((page, n) => {
+        const margins = edges[n].filter((e) => !e.isKept && edges.filter((other) => other.some((o) => o.key === e.key && Math.abs(o.y - e.y) < 3)).length > 2);
+        return margins.length ? page.filter((item) => !margins.some((e) => Math.abs(item.transform[5] - e.y) < 2)) : page;
+    });
 }
 const middle = (item) => item.transform[5] + Math.abs(item.transform[3]) * 0.3;
 const isInside = ({ xs, ys }, item) => item.transform[4] > xs[0] - 2 && item.transform[4] < xs.at(-1) && middle(item) < ys[0] && middle(item) > ys.at(-1);
@@ -142,10 +153,10 @@ function fromLines(table, items, before) {
 }
 /** Did this line only end because the box was full? Then the next one carries on from it. */
 function isWrapped(line, next, { x0, x1 }) {
-    const a = textOf(line), b = textOf(next), [first] = next.words, start = b.split(" ")[0];
-    if (/^(?:[•▪*]|\d{1,2}[.)]\s|[-–]\s)/.test(b) || (isDate(a) && isDate(b)))
-        return false;
-    if (/^[a-z(&/]/.test(b) || /(?:[-–—,&:/(]|\b(?:and|or|of|to|for|the|an?|by|on|at|in|with|due))$/i.test(a) || JUST_WEEKDAY.test(a))
+    const a = textOf(line), b = textOf(next), [first] = next.words, start = b.split(" ")[0], says = carriesOn(a, b);
+    if (says !== null)
+        return says;
+    if (JUST_WEEKDAY.test(a))
         return true;
     const room = x1 - x0 - 12, letter = (first.end - first.x) / first.str.length;
     return line.words.at(-1).end - line.words[0].x + (start.length + 1) * letter > room - 6;
@@ -168,7 +179,15 @@ function fromSpacing(lines) {
         return readHeader(cells) ?? (cells.length > 2 && cells.some((c) => /^(?:weight|percent(?:age)?|points|value|details|description|requirements?|component|assessment|% of grade)$/i.test(c)) ? readHeadings(cells) : null);
     };
     for (let i = 0; i < lines.length; i++) {
-        const heads = cellsOf(lines[i]), roles = headingsIn(lines[i]);
+        let heads = cellsOf(lines[i]), roles = headingsIn(lines[i]);
+        if (!roles) { // "Week Material" can be two headings with hardly any space between them. The rows under it show where to cut.
+            const below = lines.slice(i + 1, i + 9).flatMap((l) => cellsOf(l).map((c) => c.x0)), stops = below.filter((x) => below.filter((b) => Math.abs(b - x) < 1.5).length > 2);
+            const cut = cellsOf(lines[i], stops), found = cut.length > heads.length ? readHeader(cut.map((c) => c.text)) : null;
+            if (found) {
+                heads = cut;
+                roles = found;
+            }
+        }
         out.push({ gapBefore: lines[i].gapBefore, cells: heads.map((c) => c.text), roles: null });
         if (!roles)
             continue;
@@ -187,9 +206,10 @@ function fromSpacing(lines) {
         const edges = columnEdges(heads, starts);
         let above; // what the line before has in the first column
         for (const line of body) {
-            const cells = cellsOf(line, stops), [first] = cells, isFirst = first.x0 < (edges[1] ?? Infinity);
-            const wordWidth = (first.x1 - first.x0) * first.text.split(" ")[0].length / first.text.length;
-            out.push({ gapBefore: line.gapBefore, cells: intoColumns(cells, edges), roles, isRest: cells.length === 1 && isFirst && !!above && above.x1 + wordWidth + line.size * 0.25 > edges[1] });
+            const cells = cellsOf(line, stops), [first] = cells, isFirst = first.x0 < (edges[1] ?? Infinity), texts = intoColumns(cells, edges);
+            const firstWord = (c) => (c.x1 - c.x0) * c.text.split(" ")[0].length / c.text.length;
+            const last = texts.map((text) => { const mine = cells.filter((c) => c.text && text.includes(c.text)); return { text, width: mine.length ? mine.at(-1).x1 - mine[0].x0 : 0, word: mine.length ? firstWord(mine[0]) : 0 }; });
+            out.push({ gapBefore: line.gapBefore, cells: texts, roles, last, isRest: cells.length === 1 && isFirst && !!above && above.x1 + firstWord(first) + line.size * 0.25 > edges[1] });
             above = isFirst ? first : undefined;
         }
         i = end - 1;
@@ -222,7 +242,16 @@ function joinWrapped(lines) {
         return numbered ? WEEK_NUMBER.test(key[0]) : !!key[0] && !(line.isRest && before);
     };
     /** In each table, does the date column start with a weekday on a line of its own? */
-    const dayFirst = new Map();
+    const dayFirst = new Map(), widest = new Map();
+    for (const l of lines)
+        if (l.last)
+            widest.set(l.roles, l.last.map((c, i) => Math.max(c.width, widest.get(l.roles)?.[i] ?? 0)));
+    /** Put the next line of a cell after it. If its first word would still have fitted above, it's something else. */
+    const join = (row, line, i) => {
+        const above = row.last?.[i], next = line.last?.[i], isWord = !/^(?:date|week|day)$/.test(row.roles[i].role ?? "");
+        const isApart = above?.text && next?.text && isWord && (carriesOn(above.text, next.text) ?? above.width + next.word + 3 > widest.get(row.roles)[i]) === false;
+        return [row.cells[i], line.cells[i]].filter(Boolean).join(isApart && !/[.;,]$/.test(row.cells[i]) ? "; " : " ");
+    };
     for (const l of lines)
         if (l.roles && !dayFirst.has(l.roles)) {
             const key = keys(l).find(Boolean);
@@ -252,8 +281,11 @@ function joinWrapped(lines) {
         const single = chunk[0].gapBefore && isStart.filter(Boolean).length <= 1; // set apart by white space, so it's all one row
         let row = null;
         for (const [n, line] of chunk.entries()) {
-            if (row && (single || !isStart[n]))
-                row.cells = row.cells.map((c, n) => [c, line.cells[n]].filter(Boolean).join(" "));
+            if (row && (single || !isStart[n])) {
+                const now = row;
+                now.cells = now.cells.map((_, i) => join(now, line, i));
+                now.last = now.last?.map((c, i) => (line.last?.[i].text ? line.last[i] : c));
+            }
             else
                 out.push(row = { ...line });
         }

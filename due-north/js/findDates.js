@@ -100,13 +100,15 @@ export function findDates(text, rules) {
         return y ? makeDay(fullYear(y), month, day) : settle(month, day, rules);
     };
     const NUMERIC = "(\\d{1,2})\\/(\\d{1,2})(?:\\/(20\\d\\d|\\d\\d))?";
-    const NOT_A_DATE = "(?![\\d/]|\\.\\d|-\\d+\\s*(?:unc|unf|thread|nc\\b|nf\\b)|-?\\s*(?:inch|in\\.|\"|”|″|of\\b|points?\\b|pts?\\b|credits?\\b|%|thread|scale|lb|hp\\b))";
+    const NOT_A_DATE = "(?![\\d/]|\\.\\d|-\\d+\\s*(?:unc|unf|thread|nc\\b|nf\\b)|-?\\s*(?:inch|in\\.|\"|”|″|of\\b|points?\\b|pts?\\b|credits?\\b|%|thread|scale|lb|hp\\b|letter\\b|grade\\b))";
     const LEAD = `(?:(?<![A-Za-z0-9])(?:${WEEKDAY}|(M|Tu|T|W|Th|R|F|Sa|Su|S)\\.?),?\\s+)?(?<![\\d/.$])`;
     each(`${LEAD}${NUMERIC}${TO}${NUMERIC}${NOT_A_DATE}`, (m, at, end) => {
         const last = slash(m[6], m[7], m[8]);
         return between(slash(m[3], m[4], m[5] ?? m[8]), last, m[1] ?? m[2], at, end);
     });
     each(`${LEAD}${NUMERIC}${NOT_A_DATE}`, (m, at, end) => {
+        if (/\b(?:highest|lowest|best|worst|top)\s+$/i.test(text.slice(0, at)))
+            return null; // "highest 3/5"
         // "S" or "T" in ordinary text is only a weekday when it's a capital.
         const word = m[1] ?? (m[2] && /^[A-Z]/.test(m[2]) ? m[2] : undefined);
         return said(slash(m[3], m[4], m[5]), word, { at, end });
@@ -117,6 +119,14 @@ export function findDates(text, rules) {
         const [a, b, y] = m[1] ? [m[1], m[2], m[3]] : [m[4], m[5], m[6]];
         return Math.abs(fullYear(y) - near) < 3 ? said(slash(a, b, y), undefined, { at, end }) : null;
     });
+    // "May 4 (Tuesday)" and "March 3, Wednesday"
+    for (const h of hits) {
+        const m = h.saysWeekday === undefined && !h.from ? new RegExp(`^(?:\\s*\\(\\s*|,?\\s+)${WEEKDAY}(?![a-z])(?!\\s+(?:sections?|class|labs?|groups?)\\b)\\s*\\)?`, "i").exec(text.slice(h.end)) : null;
+        if (!m || /^(?:sat|sun|mon|wed)$/.test(m[1]) || !free(h.end + 1, h.end + m[0].length))
+            continue;
+        const end = h.end + m[0].trimEnd().length;
+        Object.assign(h, said(h.day, m[1], { at: h.at, end }));
+    }
     if (rules.loose) {
         const now = rules.today, on = weekday(now), nextMonday = addDays(mondayOf(now), 7);
         each("\\b(?:today|tonight|tonite)\\b", (m, at, end) => ({ at, end, day: now, time: /night|nite/i.test(m[0]) ? "23:59" : null }));

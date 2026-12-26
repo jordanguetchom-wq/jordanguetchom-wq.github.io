@@ -2,6 +2,7 @@
 // Tables come out as rows with a tab between cells, which is what readText expects.
 
 import type { PdfDocument } from "../vendor/pdf.js";
+import { carriesOn } from "./cutText.js";
 import { rulesFrom, turnRule, type Rule } from "./drawnTables.js";
 import { layOut, turnText, type PdfText } from "./pdfLayout.js";
 
@@ -68,7 +69,7 @@ export async function docxText(bytes: Uint8Array): Promise<string> {
     const [, words, closing, tag, attributes] = m;
     if (words !== undefined) paragraph += decode(words);
     else if (tag === "tab") paragraph += depth ? " " : "\t";
-    else if (tag === "br") paragraph += depth ? "; " : "\n";
+    else if (tag === "br") { if (!depth) paragraph += "\n"; else { if (paragraph.trim()) cell.push(paragraph.trim()); paragraph = ""; } }
     else if (tag === "numPr" && !closing && !paragraph && !depth) paragraph = "• ";
     else if (tag === "gridSpan") span = +(/w:val="(\d+)"/.exec(attributes)?.[1] ?? 1);
     else if (tag === "tbl" && !closing) { if (!depth++) lines.push(""); }
@@ -76,7 +77,7 @@ export async function docxText(bytes: Uint8Array): Promise<string> {
     else if (tag === "tr" && depth === 1) { if (!closing) row = []; else if (row) { lines.push(row.join("\t")); row = null; } }
     else if (tag === "tc" && depth === 1) {
       if (!closing) { cell = []; span = 1; }
-      else row?.push(cell.join("; "), ...Array<string>(span - 1).fill(""));
+      else row?.push(cell.reduce((text, line, i) => text + (!i ? "" : carriesOn(cell[i - 1], line) ? " " : "; ") + line, ""), ...Array<string>(span - 1).fill(""));
     } else if (tag === "p" && (closing || attributes.endsWith("/"))) {
       const text = paragraph.trimEnd();
       if (depth) { if (text.trim()) cell.push(text.trim()); } else lines.push(text === "•" ? "" : text);

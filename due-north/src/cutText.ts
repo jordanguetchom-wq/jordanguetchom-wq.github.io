@@ -14,6 +14,7 @@ export interface Row {
 export function clean(text: string): string {
   return text.normalize("NFKC").replace(/\r\n?|[\u2028\u2029\f\v]/g, "\n").replace(/[\u00ad\u200b-\u200d\ufeff]/g, "").replace(/[\uf0b7\uf0a7▪●◦■►➢]/g, "•")
     .replace(/[ \t]*(?:\.[ \t]?){5,}[ \t]*/g, "\t") // "Final exam ........ 30%"
+    .replace(/^[ \t]*(?:page\s+\d{1,3}(?:\s*(?:of|\/)\s*\d{1,3})?|\d{1,3}\s+of\s+\d{1,3})[ \t]*(?:\n|$)/gim, "") // "Page 3 of 7" in the middle of a table
     .replace(/^([ \t]*(?:[•*o–-]|\d{1,2}[.)]|[a-z][.)]))[ ]*\t+/gm, "$1 "); // a bullet isn't a table cell
 }
 
@@ -22,12 +23,19 @@ const STARTS_WITH_DATE = /^\s*(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+)?
 const A_DATE = /\b(?:\d{1,2}\/\d{1,2}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2})\b/i;
 const CALENDAR_WORD = /^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mon|tue|wed|thu|fri|sat|sun)[a-z]*\b/i;
 
+/** Does this line finish what the one above it started? Null if the words alone don't say. */
+export function carriesOn(above: string, line: string): boolean | null {
+  if (/^(?:[•▪*]|\d{1,2}[.)]\s|[-–]\s)/.test(line) || (STARTS_WITH_DATE.test(line) && /^[^:]{4,24}:\s/.test(line))) return false; // "Friday 2/26: Exam 1" is a new entry
+  if (/^[a-z(&/]/.test(line) || /(?:[-–—,&:/(]|\b(?:and|or|of|to|for|the|an?|by|on|at|in|with|due|is|are|be)|\b(?:sun|mon|tues?|wed|thur?s?|fri|sat)\.?|^(?:sun|mon|tues|wednes|thurs|fri|satur)day)$/i.test(above)) return true;
+  return STARTS_WITH_DATE.test(line) ? false : null;
+}
+
 function sentences(text: string): string[] {
   const out: string[] = [];
   let start = 0;
   for (const m of text.matchAll(/[.!?]\s+(?=[A-Z0-9"“(•])/g)) {
     const end = m.index! + 1, so = text.slice(start, end), rest = text.slice(m.index! + m[0].length);
-    if (ABBREVIATION.test(so) || /^\s*\d{1,2}\.$/.test(so) || (/[ap]\.m\.$/i.test(so) && CALENDAR_WORD.test(rest)) || /^\d/.test(rest) && /\b\d+\.$/.test(so)) continue;
+    if (ABBREVIATION.test(so) || (/\b(?:march|april|may|june|july)\.$/i.test(so) && /^\d/.test(rest)) || /^\s*\d{1,2}\.$/.test(so) || (/[ap]\.m\.$/i.test(so) && CALENDAR_WORD.test(rest)) || /^\d/.test(rest) && /\b\d+\.$/.test(so)) continue;
     out.push(so);
     start = m.index! + m[0].length;
   }
@@ -48,17 +56,21 @@ export function toBlocks(text: string): Row[][] {
     const lines = chunk.split("\n").filter((l) => l.trim());
     if (!lines.length) continue;
     const widest = Math.max(...lines.map((l) => l.length)), joined: string[] = [];
-    for (const line of lines) {
+    /** "Reading: Chapter 2" and "Sunday Jan 17: Quiz due" start something new. */
+    const isEntry = (line: string) => /^\s*[A-Z][A-Za-z]*(?: [A-Za-z]+){0,2}:\s/.test(line) || (STARTS_WITH_DATE.test(line) && /^[^:]{4,24}:\s/.test(line));
+    for (const [n, line] of lines.entries()) {
       const last = joined.at(-1);
       const cutOff = last !== undefined && !(STARTS_WITH_DATE.test(last) && STARTS_WITH_DATE.test(line)) && !last.includes("\t") && !line.includes("\t") && !/^\s*(?:•|\*|-\s|\d+[.)]\s)/.test(line) && (
         /(?:\b(?:on|by|at|the|is|are|and|or|of|to|for|before|from|with|an?|in|be|(?:is|are|be)\s+due)|,)\s*$/i.test(last) || /^\s*[a-z]/.test(line)
         || (/(?:sun|mon|tues|wednes|thurs|fri|satur)day$/i.test(last) && (CALENDAR_WORD.test(line) || /^\s*\d/.test(line)))
-        || (last.length > 60 && last.length > widest * 0.75 && !/[.:;!?]\s*$/.test(last) && !(A_DATE.test(last) && A_DATE.test(line)) && !findThings(line).some((t) => t.at < 3)));
+        || (lines[n - 1].length > 60 && lines[n - 1].length > widest * 0.75 && !isEntry(line) && !/[.:;!?]\s*$/.test(last) && !(A_DATE.test(last) && A_DATE.test(line)) && !findThings(line).some((t) => t.at < 3)));
       if (cutOff) joined[joined.length - 1] = `${last!.trimEnd()} ${line.trim()}`; else joined.push(line);
     }
+    let isTable = false;
     blocks.push(joined.flatMap((line) => {
-      const cells = line.replace(/ {4,}/g, "\t").split("\t").map((c) => c.trim());
-      if (cells.filter(Boolean).length > 1) return [{ cells, raw: line }];
+      const cells = line.replace(/ {4,}/g, "\t").split("\t").map((c) => c.trim()), filled = cells.filter(Boolean).length;
+      if (filled > 1) isTable = true;
+      if (filled > 1 || (isTable && !cells[0] && line.includes("\t"))) return [{ cells, raw: line }]; // one entry in the last column is still in that column
       return sentences(line.trim()).map((s, i, all): Row => {
         const name = !i && all.length > 1 ? nameOf(s) : null;
         return name ? { cells: [name], raw: name, isName: true } : { cells: [s], raw: s };

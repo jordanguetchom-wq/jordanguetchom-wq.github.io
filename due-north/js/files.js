@@ -1,5 +1,6 @@
 // Gets plain text out of whatever file the professor posted: PDF, Word, a saved web page or a text file.
 // Tables come out as rows with a tab between cells, which is what readText expects.
+import { carriesOn } from "./cutText.js";
 import { rulesFrom, turnRule } from "./drawnTables.js";
 import { layOut, turnText } from "./pdfLayout.js";
 // ---------- PDF ----------
@@ -67,8 +68,15 @@ export async function docxText(bytes) {
             paragraph += decode(words);
         else if (tag === "tab")
             paragraph += depth ? " " : "\t";
-        else if (tag === "br")
-            paragraph += depth ? "; " : "\n";
+        else if (tag === "br") {
+            if (!depth)
+                paragraph += "\n";
+            else {
+                if (paragraph.trim())
+                    cell.push(paragraph.trim());
+                paragraph = "";
+            }
+        }
         else if (tag === "numPr" && !closing && !paragraph && !depth)
             paragraph = "• ";
         else if (tag === "gridSpan")
@@ -95,7 +103,7 @@ export async function docxText(bytes) {
                 span = 1;
             }
             else
-                row?.push(cell.join("; "), ...Array(span - 1).fill(""));
+                row?.push(cell.reduce((text, line, i) => text + (!i ? "" : carriesOn(cell[i - 1], line) ? " " : "; ") + line, ""), ...Array(span - 1).fill(""));
         }
         else if (tag === "p" && (closing || attributes.endsWith("/"))) {
             const text = paragraph.trimEnd();

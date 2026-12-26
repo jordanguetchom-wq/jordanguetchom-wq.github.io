@@ -9,36 +9,39 @@ import { readHeader } from "./columns.js";
 import { clean, openEmail, toBlocks } from "./cutText.js";
 import { WEEKDAYS, addDays, dayOf, daysBetween, mondayOf, sayShort, sortKey, timeOf, weekday, when } from "./days.js";
 import { findDates, findTimes, isDayFirst } from "./findDates.js";
+import { loneDays } from "./loneDays.js";
 import { sameThing } from "./match.js";
 import { tidyTitle } from "./quickAdd.js";
-import { findThings, identify, kindOf } from "./things.js";
+import { detailsOf, findThings, identify, kindOf } from "./things.js";
+import { JUST_A_LABEL, LATER, blank, cutBetween, nameLabel, plainName, singular, titleOf, wholeEntry, withoutDue } from "./titles.js";
 import { tellsWhen } from "./undated.js";
 import { countWeeks, dayInWeek, findWeekdays, findWeeks } from "./weekNumbers.js";
 import { findWeights } from "./weights.js";
+import { overlap, pickTerm, termIn, yearByWeekdays } from "./whichTerm.js";
 // ---------- words that matter ----------
 const DUE = /\b(?:due|deadlines?|closes|close(?=\s+(?:(?:on|at|by)\s+)?(?:\w+days?|\u0001|\d|noon|midnight))|submit(?:ted)?|submission|turn(?:ed)?\s+in|hand(?:ed)?\s+in|no\s+later\s+than|collected)\b/i;
 /** Before a date, these mean it isn't the deadline: "assigned 1/13", "instead of Friday". */
 const NOT_THIS_DATE = /\b(?:assigned|issued|posted|released|available|opens?|out|starts?|starting|begins?|beginning|after|since|from|instead\s+of|rather\s+than|was|were|originally|not|given|handed\s+out|updated|revised|cover(?:s|ing)?|through)\s*(?:on\s+|due\s+)?[(:]?\s*$/i;
 const THIS_DATE = /\b(?:due(?:\s+(?:date|on|by|at))*|by|deadline|before|no\s+later\s+than|until|to|submit(?:ted)?)\s*(?:is\s+|on\s+)?[:(–—-]?\s*$/i;
 /** Before the work, these mean it's only being talked about: "Review for Exam 1", "Late homework". */
-const TALK_BEFORE = /\b(?:review(?:ing)?(?:\s+(?:for|of|session))?|prep(?:are|aration)?(?:\s+for)?|practice|sample|study(?:ing)?(?:\s+(?:for|guide))?(?:\s+for)?|return(?:ed|ing)?|go\s+over|discuss(?:ion)?(?:\s+of)?|before|after|missed|miss|no|introduc(?:e|tion)(?:\s+to)?|intro(?:\s+to)?|begin|start|work\s+on|assign|post(?:ed)?|release|hand\s+out|make-?up|solutions?(?:\s+(?:to|for))?|feedback\s+on|questions?\s+(?:on|about|for)|late|help\s+with|overview\s+of|example|previous|old|for\s+each|topics?\s+for|material\s+for|cover(?:ed)?\s+(?:on|in))\s+(?:(?:the|for|your|an?|this|all|of|to)\s+)*$/i;
+const TALK_BEFORE = /\b(?:review(?:ing)?(?:\s+(?:for|of|session))?|prep(?:are|aration)?(?:\s+for)?|practice|sample|study(?:ing)?(?:\s+(?:for|guide))?(?:\s+for)?|return(?:ed|ing)?|go\s+over|discuss(?:ion)?(?:\s+of)?|before|after|missed|miss|no|introduc(?:e|tion)(?:\s+to)?|intro(?:\s+to)?|begin|start|work\s+on|assign|post(?:ed)?|release|hand\s+out|make-?up|solutions?(?:\s+(?:to|for))?|feedback\s+on|questions?\s+(?:on|about|for)|late|help\s+with|overview\s+of|example|previous|old|for\s+each|topics?\s+for|material\s+for|cover(?:ed)?\s+(?:on|in))\s+(?:(?:the|for|your|an?|this|all|of|to)\s+)*$|\b(?:(?:review|prep(?:are|aration)?|study(?:ing)?)\s+for\s+(?:the\s+)?(?:[a-z]+\s+){1,2}|(?:begin|start|continue|assign)\s+(?:the\s+)?[a-z]+\s+)$/i;
 /** These always rule it out: "If you miss an exam, contact me before March 1". */
 const NEVER = /\b(?:miss(?:ed|ing)?|no|late|if)\s+(?:(?:the|for|your|an?|this|any)\s+)*$/i;
 /** "Sign up for presentations", but not "the deadline for the proposal". */
 const FOR = /(?<!\b(?:deadlines?|dates?|times?|days?|extension|schedule))\s+for\s+(?:(?:the|your|an?|this|our|all)\s+)*$/i;
 /** After it, the same: "HW 2 solutions", "Exam 1 returned". */
-const TALK_AFTER = /^\s*(?:['’]s\s+)?[-–(:]?\s*(?:review|prep\b|solutions?|key\b|returned|graded|back\b(?!\s+(?:to|until|by|one|an?)\b)|assigned|issued|distributed|posted|released|out\b|handed\s+(?:out|back)|available|overview|intro|(?:work|build|studio|open|practice)\s*(?:day|time|session)s?|kick-?off|topics?\b|ideas|guidelines|description|instructions|rubric|teams?\b|groups?\b|sign-?up|q\s*&\s*a|help|discussion\b|workshop|time\b(?!\s+(?:and|is|will|to)\b)|week\b(?!\s+of\s+\u0001)|policy|covers?\b|grades?\b)/i;
+const TALK_AFTER = /^\s*(?:['’]s\s+)?(?:work\b(?!\s*sheet)|covers?\b|[-–(:]?\s*(?:review|prep\b|solutions?|key\b|returned|graded|back\b(?!\s+(?:to|until|by|one|an?)\b)|assigned|issued|distributed|posted|released|out\b|handed\s+(?:out|back)|available|overview|intro|(?:work|build|studio|open|practice)\s*(?:day|time|session)s?|kick-?off|topics?\b|ideas|guidelines|description|instructions|rubric|teams?\b|groups?\b|sign-?up|q\s*&\s*a|help|discussion\b|workshop|time\b(?!\s+(?:and|is|will|to)\b)|week\b(?!\s+of\s+\u0001)|policy|grades?\b))/i;
 /** What a Due column says when nothing is due, or when it only lists reading. */
 const NOTHING = /^\W*(?:none|no\b|nothing|n\/?a\b|holiday|(?:spring|fall|winter|thanksgiving)\s+(?:break|recess)|break|ch(?:apter|ap|\.)|sec(?:tion|\.)|pp?\.|pages?|read)/i;
-const MONTH_NAME = /\b(january|february|march|april|may|june|july|august|september|october|november|december)\b(?!\s*\d{1,2}\b)(?:,?\s+(20\d\d))?/i;
 const DAY_NAME = /\b(sun|mon|tue|wed|thu|fri|sat)(?:day|s|sday|nesday|r|rs|rsday|urday)?\b/i;
 /** Work that was dealt with already. */
 const FINISHED = /\b(?:returned|graded|solutions?|answer\s+key|assigned|issued|posted|released|out|available|review)\b/i;
 const DAY_OFF = /\bno\s+(?:class|lecture|lab|school)|\bholiday|\b(?:spring|fall|winter|thanksgiving)\s+(?:break|recess)|\bclosed\b|\bwithdraw|\bto\s+drop\b|\badd\/drop|\bclasses\s+(?:begin|start|end|resume)|\b(?:first|last)\s+(?:day|week)(?=\s+(?:of|to|for)\b|\s*$)|\boffice\s+hours/i;
 const OPTIONAL = /\b(?:not\s+graded|ungraded|optional|(?:for\s+)?practice\s+only|\(practice)\b/i;
 const IN_CLASS = /\b(?:(?:start|beginning|end)\s+of|in|during)[\s-]+(?:the\s+)?(?:class|lab|lecture|recitation)\b/i;
-const LATER = /\bTB[DA]\b|\b(?:to|will)\s+be\s+(?:announced|determined|arranged|scheduled|decided)\b|\bset\s+by\s+the\s+(?:registrar|university|college)\b|\b(?:finals?|exam(?:ination)?s?)\s+week\b(?!\s+of\b)/i;
-const EVERY = /\b(?:every|each)\s+(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b|\b(sun|mon|tues|wednes|thurs|fri|satur)day(?:s\b|\s+(?:nights|evenings|afternoons|mornings)\b)/i;
+const EVERY = /\b(?:every|each)\s+(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b|\b(sun|mon|tues|wednes|thurs|fri|satur)day(?:s\b|\s+(?:nights|evenings|afternoons|mornings)\b)|\b(sun|mon|tues|wednes|thurs|fri|satur)day(?:\s+(?:night|evening|morning|afternoon))?\s+of\s+(?:the\s+)?(?:following|next|each|every)\s+week\b/i;
+/** "Listening: Episode 5: Project X" and "For example, a report due May 1" aren't about work to hand in. */
+const NOT_ABOUT_WORK = /^\W*(?:(?:readings?|listen(?:ing)?|watch(?:ing)?|view(?:ing)?|videos?|resources?)\s*:|for\s+(?:instance|example)\b|e\.g\.)/i;
 /** "Classes begin January 11" */
 const DAY_ONE = /\b(?:first\s+day\s+of\s+(?:class(?:es)?|the\s+(?:semester|term)|school)|(?:class(?:es)?|instruction|semester|term)\s+(?:begins?|starts?))\b/i;
 const WEEK_OFF = /\b(?:spring|winter)\s+(?:break|recess)\b|\breading\s+week\b/i;
@@ -52,54 +55,34 @@ const KEY_DATES = /\b(?:due|deadlines?|key\s+dates|important\s+dates|assignments
 const JUST_A_FILE = /^(?:it|them|this|that|both|everything|all|work|(?:(?:single|one)\s+)?(?:pdfs?|files?|documents?|cop(?:y|ies)|answers?|solutions?|responses?))$/i;
 const EXCEPT = /\b(?:except|excluding|skipping|but\s+not|not)\b[^.]*$/i;
 const PLAIN_HEADING = /^(?:exams?|homework|(?:major\s+)?assignments?|grading|project|policies|quizzes|labs?|.*\b(?:schedule|dates|calendar|course|syllabus)\b.*)$/i;
-// ---------- the year ----------
-/** "Spring 2027" or "Jan 11 - May 7, 2027" written in the document itself. */
-function termIn(text) {
-    const m = /\b(spring|summer|fall|autumn|winter)(?:\s+(?:semester|term|quarter|session))?,?\s+(?:of\s+)?(?:'|’)?(20\d\d|\d\d)\b/i.exec(text) ?? null;
-    const flipped = m ? null : /\b(20\d\d)\s+(spring|summer|fall|autumn|winter)\b/i.exec(text);
-    const season = (m?.[1] ?? flipped?.[2])?.toLowerCase(), digits = m?.[2] ?? flipped?.[1];
-    if (!season || !digits)
-        return null;
-    const year = digits.length === 2 ? 2000 + +digits : +digits;
-    const [from, to] = season === "spring" ? ["01-05", "05-31"] : season === "summer" ? ["05-10", "08-31"] : season === "winter" ? ["01-01", "03-31"] : ["08-15", "12-31"];
-    return { name: `${season[0].toUpperCase()}${season.slice(1)} ${year}`, start: `${year}-${from}`, end: `${year}-${to}` };
-}
-/** Do the weekdays written next to the dates fit another year better? Then someone reused an old syllabus. */
-function yearByWeekdays(hits) {
-    const said = hits.filter((h) => h.saysWeekday !== undefined && !h.from);
-    if (said.length < 3)
-        return null;
-    const year = +said[0].day.slice(0, 4), score = (y) => said.filter((h) => weekday(`${y}${h.day.slice(4)}`) === h.saysWeekday).length / said.length;
-    if (score(year) > 0.5)
-        return null;
-    const better = [year - 1, year - 2, year + 1, year - 3].map((y) => ({ year: y, fits: score(y) })).sort((a, b) => b.fits - a.fits)[0];
-    return better.fits >= 0.75 ? better : null;
-}
 // ---------- the reader ----------
-const singular = (s) => s.replace(/quizzes/gi, (m) => m.slice(0, 4)).replace(/\banalyses\b/gi, (m) => `${m.slice(0, -2)}is`).replace(/\bstudies\b/gi, (m) => `${m.slice(0, -3)}y`)
-    .replace(/\b(exam|(?:mid-?\s?)?term|test|final|homework|assignment|report|project|paper|set|essay|memo|presentation|draft|proposal|poster|reflection|post|review|worksheet|outline|milestone|deliverable|demo|evaluation|assessment|abstract|prototype|portfolio|notebook)s\b/gi, "$1");
 const quoteOf = (r) => r.raw.replace(/\s*\t+\s*/g, "  ·  ").replace(/^[\s·•*–-]+|[\s·]+$/g, "").slice(0, 240);
 /** Nothing but punctuation between them: "week 5 (Wednesday, February 10)". */
 const isBeside = (text, a, b) => /^[\s,;:()–—-]*(?:(?:on|is|of|begins|beginning|starts|starting)\b[\s,:]*)?$/i.test(text.slice(Math.min(a.end, b.end), Math.max(a.at, b.at)));
-const blank = (text, hits) => hits.reduce((t, h) => t.slice(0, h.at) + "\u0001".repeat(h.end - h.at) + t.slice(h.end), text);
+const SESSION = "This could be the lab session, not something due.", OPTIONAL_CHECK = "It looks optional.";
+const OUTSIDE = "This is outside the term dates you set.";
+const TOPIC_CHECK = "It's in the topic column, so it could just be what class is about that day.";
 export function readText(input, on) {
     const text = clean(input), isEmail = on.kind === "email";
     const mail = isEmail ? openEmail(text, on.today) : null;
     const written = isEmail ? null : termIn(text);
-    const rules = { today: mail?.sent ?? on.today, term: written ?? on.term, year: on.year, loose: isEmail, dayFirst: isDayFirst(text) };
+    const rules = { today: mail?.sent ?? on.today, term: on.term, year: on.year, loose: isEmail, dayFirst: isDayFirst(text) };
+    rules.term = pickTerm(text, written, on.term, rules);
     const blocks = toBlocks(mail?.body ?? text);
     const found = [], unused = [], allHits = [];
-    const usual = new Map(); // "homework is due Fridays at 11:59 PM"
+    const usual = []; // "homework is due Fridays at 11:59 PM"
     const weekOnly = new Map(); // found, but the text only gives the week
     const undated = []; // "due one week after the lab"
     const inPassing = new Set(); // weekdays that may only be class days
     let weekOne;
     let usedDays = new Set(); // the dates in this row that became tasks
-    let month = null; // for a wall-calendar layout
+    const lone = loneDays(rules);
+    const weekOf = new Map(), finalsWeek = [], alsoFinal = []; // "Exam 3 (the final exam)"
     let quoteStart = "", quoteEnd = ""; // the line this row gets its date from, if that's another one
     let header = null;
     let heading = null; // a date that stands alone above its work
     let weekLabel = null; // the last "Week 3: Beams", which goes for everything under it
+    let labelNumber = null, weekNumber = null; // that 3, and the week the current row is in
     let tableDate = null; // the last date in the schedule table
     let section = "", isNamed = false; // the last heading, like "Instruction set (20%)", and whether it's the name of a list item
     let lastThing = mail ? findThings(mail.subject)[0] ?? null : null; // what "the new due date" is about
@@ -119,13 +102,16 @@ export function readText(input, on) {
             if (isHeading(r)) {
                 section = r.raw.replace(/\([^)]*\)/g, "").replace(/[\s:–—-]+$/, "").trim();
                 isNamed = r.isName;
-                if (!isNamed)
+                if (!isNamed && r === rows[0])
                     weekLabel = null;
             }
             if (r.date && r.isTable)
                 tableDate = r.date;
-            if (r.date && !r.isTable && leadsWithDate(r))
+            weekNumber = weekLine(r).number;
+            if (r.date && !r.isTable && leadsWithDate(r)) {
                 weekLabel = r.date.week ? r.date : null;
+                labelNumber = weekNumber;
+            }
             // The date this row is about, if the work in it doesn't have one of its own.
             let date = r.date, borrowed = false;
             if (date || r.cells.some((c) => c.hits.length)) { /* it has its own dates to go by */ }
@@ -135,7 +121,7 @@ export function readText(input, on) {
                     date = listed[0].date; // a block with one date is one entry, whichever line the date is on
                 else if (above && !r.isName) {
                     date = above;
-                    borrowed = true;
+                    borrowed = above !== weekLabel;
                 }
                 else if (heading ?? weekLabel)
                     date = heading ?? weekLabel;
@@ -148,6 +134,8 @@ export function readText(input, on) {
                 date = heading ?? (DAY_NAME.test(r.raw) ? weekLabel : null);
             if (r.date && !r.isProse && leadsWithDate(r))
                 above = r.date;
+            if (date && date === weekLabel)
+                weekNumber ??= labelNumber;
             const source = r.date || !date ? null : dated.get(date);
             quoteStart = source ? `${quoteOf(source).slice(0, 100)} … ` : "";
             quoteEnd = r.dueLine ? ` … ${quoteOf(r.dueLine)}` : "";
@@ -179,9 +167,8 @@ export function readText(input, on) {
     function study(row) {
         const isTable = row.cells.length > 1, possible = isTable ? readHeader(row.cells) : null, raw = row.raw.trim();
         const isProse = !isTable && raw.split(/\s+/).length > 4 && !/^•/.test(raw) && (/[.!?]["”)]?$/.test(raw) || /\b(?:is|are|will|must|should|may|can|has|have|you|your|we|i)\b/i.test(raw));
-        const named = isTable ? null : MONTH_NAME.exec(raw);
-        if (named && raw.split(/\s+/).length < 10)
-            month = { name: named[1], year: named[2] ? `, ${named[2]}` : "", last: 0 };
+        if (!isTable)
+            lone.heading(raw);
         if (possible) {
             header = possible;
             tableDate = null;
@@ -190,11 +177,14 @@ export function readText(input, on) {
             header = null;
         const cells = row.cells.map((cell, i) => {
             const number = isTable && header?.[i]?.role === "day" ? /^(\d{1,2})(?![\d/:.%-])/.exec(cell) : null;
-            const hits = number ? onCalendar(+number[1]) : findDates(cell, rules), masked = blank(cell, hits);
+            const hits = number ? lone.square(+number[1]) : findDates(cell, rules), masked = blank(cell, hits);
             return { text: cell, masked, hits, things: findThings(masked), column: (isTable && header?.[i]) || { role: null, noun: null } };
         });
+        const day = possible || isProse || cells.some((c) => c.column.role === "day") ? null : lone.inRow(row.cells, cells.map((c) => c.hits));
+        if (day)
+            addHits(cells[day.cell], [day.hit]);
         allHits.push(...cells.flatMap((c) => c.hits));
-        return { raw, cells, isTable, isHeader: !!possible, isProse, date: rowDate(cells), dueLine: null, isName: !!row.isName, skip: false };
+        return { raw, cells, isTable, hasDue: isTable && !!header?.some((c) => c.role === "due"), isHeader: !!possible, isProse, date: rowDate(cells), dueLine: null, isName: !!row.isName, skip: false };
     }
     function addHits(c, hits) {
         if (!hits.length)
@@ -229,14 +219,14 @@ export function readText(input, on) {
                 if (hit)
                     return hit.from ?? hit.day;
             }
-        const isMine = on.term && (!written || (written.end >= on.term.start && written.start <= on.term.end));
-        const start = (isMine ? on.term : written)?.start ?? on.today;
+        const start = rules.term?.start ?? on.today;
         return on.year ? `${on.year}${start.slice(4)}` : start;
     }
     /** Turn the week numbers in a line into dates, unless it has a real date to say it better. */
     function placeWeeks(r) {
         if (r.isHeader)
             return;
+        coverWholeWeek(r);
         const found = r.cells.map((c) => (c.column.isWeeks && /^#?\d/.test(c.text)
             ? findWeeks(`Week ${c.text}`, weeks).map((h) => ({ ...h, at: Math.max(0, h.at - 5), end: h.end - 5 }))
             : findWeeks(c.text, weeks)));
@@ -255,13 +245,19 @@ export function readText(input, on) {
         });
         r.date = rowDate(r.cells);
     }
-    /** The 11 in a wall calendar headed "February 2027". */
-    function onCalendar(n) {
-        if (!month || (!month.last && n > 15) || n < month.last - 15)
-            return []; // the edges of the months before and after
-        month.last = Math.max(month.last, n);
-        const hit = findDates(`${month.name} ${n}${month.year}`, rules)[0];
-        return hit ? [{ ...hit, at: 0, end: String(n).length }] : [];
+    /** "Week 3 (January 25, 27, 29): Farms" is about the week, not about its first class. */
+    function coverWholeWeek(r) {
+        const [c] = r.cells, name = /^\W*(?:(?:week|wk\.?)\s*#?\d{1,2}|(?:finals?|exam)\s+week)[\s(:,–—-]*/i.exec(c.text), [first] = c.hits;
+        if (!name || !first || first.at > name[0].length)
+            return;
+        let n = 1;
+        while (c.hits[n] && /^[\s,;&]*(?:and)?[\s&]*$/.test(c.text.slice(c.hits[n - 1].end, c.hits[n].at)))
+            n++;
+        const from = first.from ?? first.day, { day, end } = c.hits[n - 1];
+        if (day === from || daysBetween(from, day) > 7)
+            return;
+        c.hits.splice(0, n, { ...first, end, from, day, week: true, wrongWeekday: false });
+        r.date = rowDate(r.cells);
     }
     /** Keep a list of the dates that went nowhere, so the person can see what might have been missed. */
     function noteUnused(r, quote) {
@@ -281,9 +277,29 @@ export function readText(input, on) {
             }
     }
     /** Remember what a sentence says about all work of one kind. The first to say something is believed. */
-    function noteUsual(type, time, day) {
-        const said = usual.get(type);
-        usual.set(type, { time: said?.time ?? time, weekday: said?.weekday ?? day });
+    function noteUsual(name, time, day) {
+        const isKnown = findThings(name).length > 0, type = isKnown ? identify(name).type : "word", details = isKnown ? detailsOf(name) : [name.toLowerCase()];
+        const said = usual.find((u) => u.type === type && u.details.join() === details.join());
+        if (said) {
+            said.time ??= time;
+            said.weekday ??= day;
+        }
+        else
+            usual.push({ type, details, time, weekday: day });
+    }
+    /** What those sentences mean for one piece of work. "Programming assignments are due Mondays" is not about HW 3. */
+    function usualFor(f) {
+        const { type } = identify(f.title), details = detailsOf(f.title), first = f.title.split(" ")[0].toLowerCase();
+        const goesFor = (u, d) => u.details.every((w) => d.includes(w));
+        const fits = usual.filter((u) => u.type === type && goesFor(u, details)).sort((a, b) => b.details.length - a.details.length);
+        // "Weekly reading quizzes are due Sundays" goes for "Quiz 3" too, unless there are reading quizzes as well as others.
+        if (!fits.length)
+            fits.push(...usual.filter((u) => u.type === type && details.every((w) => u.details.includes(w)) && !found.some((g) => !g.repeat && identify(g.title).type === type && goesFor(u, detailsOf(g.title)))));
+        if (!fits.length)
+            fits.push(...usual.filter((u) => u.type === "word" && u.details[0] === first));
+        if (!fits.length && !/^(?:exam|quiz)$/.test(f.kind) && !/presentation|demo|review/i.test(f.title))
+            fits.push(...usual.filter((u) => u.details[0] === "everything"));
+        return { type: fits[0]?.type, time: fits.find((u) => u.time)?.time, weekday: fits.find((u) => u.weekday !== undefined)?.weekday };
     }
     /** "Due: January 22" on a line of its own belongs to the name above it. */
     function attachDueLines(rows) {
@@ -334,8 +350,11 @@ export function readText(input, on) {
     // ---------- one cell or sentence ----------
     function readCell(cell, r, nearby, borrowed, quote) {
         const { text: words, masked, hits, column } = cell;
-        if (column.role === "assigned" && !DUE.test(words))
+        const isDatedExam = hits.length > 0 && cell.things.some((t) => t.kind === "exam");
+        if (column.role === "assigned" ? !DUE.test(words) && !isDatedExam : NOT_ABOUT_WORK.test(words) && (!DUE.test(words) || /^\W*(?:for|e\.g\.)/i.test(words)))
             return;
+        if (borrowed && !hits.length && LATER.test(words))
+            nearby = null; // "Final exam (date TBD)" under another week
         // A column called "HW Due" that just says "3".
         if (column.noun && !cell.things.length && /^#?\d{1,2}(?:\s*(?:,|&|and)\s*#?\d{1,2})*$/.test(words)) {
             for (const n of words.match(/\d+/g))
@@ -351,12 +370,15 @@ export function readText(input, on) {
             return NEVER.test(before) || FOR.test(before) || TALK_BEFORE.test(before) || (TALK_AFTER.test(after) && !/\bdue\b[^\u0001]{0,12}\u0001/i.test(after));
         };
         const inBrackets = (t) => masked.lastIndexOf("(", t.at) > masked.lastIndexOf(")", t.at) && masked.indexOf(")", t.end) > 0;
-        const real = cell.things.filter((t, i) => !isTalk(t, cell.things[i + 1]?.at ?? words.length));
+        // Where a table has a Due column, the topics beside it only say what class is about. An exam is still an exam.
+        const isTopic = (t) => column.role === "topic" && r.hasDue && !DUE.test(words) && !/^(?:exam|quiz)$/.test(t.kind) && !/presentation/i.test(t.text);
+        const real = cell.things.filter((t, i) => !(isTopic(t) && (t.kind === "lab" || !/[ \d]/.test(t.text))) && !isTalk(t, cell.things[i + 1]?.at ?? words.length));
         let things = real.some((t) => !inBrackets(t)) ? real.filter((t) => !inBrackets(t)) : real; // "(same room as Exam 1)" is an aside
+        const isFinal = things.length === 1 && things[0].kind === "exam" && cell.things.some((t) => t !== things[0] && inBrackets(t) && identify(t.text).type === "final");
         // "Final project: proposal due Feb 5, report due Apr 20" gives dates for the pieces, not for the project.
         const isWhole = things.length > 1 && /^\s*(?:\([^)]*\))?\s*:[^\u0001]*$/.test(masked.slice(things[0].end, things[1].at));
         const isPiece = (t) => /^(?:project|lab|other)$/.test(t.kind) && !/\d/.test(t.text) && !things[0].text.toLowerCase().includes(t.text.toLowerCase());
-        const whole = isWhole && things.slice(1).every(isPiece) ? titleOf({ ...cell, masked: masked.slice(0, things[0].end) }, things[0], 0, things[0].end) : "";
+        const whole = isWhole && things.slice(1).every(isPiece) ? titleOf(masked.slice(0, things[0].end), column.role !== null, things[0], 0, things[0].end) : "";
         if (whole || (isWhole && isGeneral(things[0])))
             things = things.slice(1);
         // "By 10 PM on the date listed: PS1, January 22; PS2, February 5"
@@ -366,24 +388,36 @@ export function readText(input, on) {
                 h.time = clocks[0].time;
         // "Due on Fridays: 1/22, 2/5 and 2/19" is three times, not every week.
         const isListed = hits.length > 1 && !EXCEPT.test(words.slice(0, hits.at(-2).at)) && (/:[^:]*$/.test(words.slice(0, hits[0].at)) || /^[\u0001\s,;&]+$/.test(masked.slice(hits.at(-2).at, hits.at(-1).end).replace(/\band\b/g, "")));
-        const everies = isListed ? [] : [...words.matchAll(new RegExp(EVERY, "gi"))];
-        if (everies.length && (DUE.test(words) || things.some((t) => t.kind === "quiz"))) {
-            everies.forEach((every, i) => addRepeat(cell, (everies.length > 1 && things.filter((t) => t.end <= every.index).at(-1)) || (things[0] ?? null), every, words.slice(i ? every.index : 0, everies[i + 1]?.index), quote));
+        const isQuiz = things.some((t) => t.kind === "quiz"), isHandout = (e) => !isQuiz && NOT_THIS_DATE.test(words.slice(0, e.index));
+        const later = /\b(one|two|three|\d)\s+weeks?\s+(?:later|after)\b/i.exec(words)?.[1]; // "posted on Mondays and due one week later"
+        const everies = isListed ? [] : [...words.matchAll(new RegExp(EVERY, "gi"))].filter((e) => (later || !isHandout(e)) && (!e[3] || things.some(isGeneral)));
+        if (everies.length && (DUE.test(words) || isQuiz)) {
+            everies.forEach((every, i) => {
+                const skip = later && isHandout(every) ? ["", "one", "two", "three"].indexOf(later.toLowerCase()) : /\b(?:following|next)\b/i.test(every[0]) ? 1 : 0;
+                addRepeat(cell, (everies.length > 1 && things.filter((t) => t.end <= every.index).at(-1)) || (things[0] ?? null), every, words.slice(i ? every.index : 0, everies[i + 1]?.index), quote, skip < 0 ? +later : skip);
+            });
             return;
         }
         // Whatever the Due column names is work, even if it's "Gantt chart".
         const unusual = column.role !== "due" || !nearby || hits.length || (cell.things.length && !things.length && FINISHED.test(words)) ? []
-            : words.split(things.length ? /[;•]\s*/ : /[;,•]\s*/).filter((s) => /[a-z]{3}/i.test(s) && s.split(/\s+/).length < 8 && !NOTHING.test(s) && !(things.length && findThings(s).length));
-        const addUnusual = () => { for (const s of unusual)
-            add({ title: plainName(s), hit: onDayNamed(s, nearby), thing: null, cue: true, viaRow: true, borrowed, quote, column }); };
+            : words.split(things.length ? /[;•]\s*/ : /[;,•]\s*/).filter((s) => (column.noun && JUST_A_LABEL.test(s)) || (/[a-z]{3}/i.test(s) && s.split(/\s+/).length < 9 && !NOTHING.test(s) && !(things.length && findThings(s).length)));
+        const addUnusual = () => {
+            for (const [i, s] of unusual.entries()) {
+                if (/^(?:changes|corrections|edits|revisions?)\s*(?:\([^)]*\))?$/i.test(s) && i)
+                    continue; // goes with the one before it
+                const next = unusual[i + 1], more = next && /^(?:changes|corrections|edits|revisions?)\s*(?:\([^)]*\))?$/i.test(next) ? `: ${next.toLowerCase()}` : "";
+                const title = plainName(nameLabel(withoutDue(s), column.noun)) + more, hit = onDayNamed(s, nearby);
+                add({ title, hit: { ...hit, time: hit.time ?? findTimes(s)[0]?.time ?? null }, thing: null, cue: true, viaRow: true, borrowed, quote, column });
+            }
+        };
         if (unusual.length && !things.length) {
             addUnusual();
             return;
         }
         // "Instruction set due"
-        const due = !cell.things.length && !hits.length && nearby ? /^\W*([a-z][^.;:]{2,45}?)\s+(?:(?:is|are)\s+)?due\W*$/i.exec(words)?.[1] : undefined;
+        const due = !cell.things.length && !hits.length && nearby ? /^\W*([a-z](?:[^.;:]|\.(?=\s?[#\d])){2,45}?)\s+(?:(?:is|are)\s+)?due\W*$/i.exec(words)?.[1] : undefined;
         if (due) {
-            add({ title: plainName(due), hit: nearby, thing: null, cue: true, viaRow: true, borrowed, quote, column });
+            add({ title: plainName(nameLabel(due, null)), hit: nearby, thing: null, cue: true, viaRow: true, borrowed, quote, column });
             return;
         }
         const nth = r.isTable ? [] : readNth(cell, quote);
@@ -408,7 +442,7 @@ export function readText(input, on) {
             const cue = r.dueLine !== null || column.role === "due" || DUE.test(part) || usable.some(owed) || (things.length > 1 && (/^\W*due\b|\b(?:are|both|all)\s+due\b/i.test(words) || (/:\s*$/.test(masked.slice(0, things[0].at)) && DUE.test(masked.slice(0, things[0].at)))));
             if (!hits.length && !nearby && cue && !LATER.test(words)) { // "All homework is due by 11:59 PM", "Homework is due Friday in the week shown"
                 const rule = words.slice(Math.max(0, words.search(DUE))), day = /\b(?:following|next|after|before)\b/i.test(rule) ? null : DAY_NAME.exec(rule);
-                noteUsual(identify(thing.text).type, dueTime(words), day ? dayNumber(day[1]) : undefined);
+                noteUsual(thing.text, dueTime(words), day ? dayNumber(day[1]) : undefined);
                 noteUndated(thing, words, quote);
                 return;
             }
@@ -426,9 +460,11 @@ export function readText(input, on) {
                     add({ title: `${tidyTitle(thing.text)}: ${part.toLowerCase()}`, hit: h, thing: null, cue: true, quote });
             }
             const own = (isTest ? after[0] : after.find(owed) ?? after[0]) ?? usable[0]
-                ?? (mine.length ? undefined : hits.find((h) => h.at > thing.at && !NOT_THIS_DATE.test(lead(h)) && things.length > 1));
+                ?? (mine.length ? undefined : hits.find((h) => h.at > thing.at && !NOT_THIS_DATE.test(lead(h)) && things.length > 1)
+                    ?? hits.findLast((h) => h.end <= thing.at && /^\s*:/.test(words.slice(h.end)))); // "May 1: Exam 3 + make-up exam"
             const hit = own ?? (mine.some((h) => !inPassing.has(h)) || !nearby ? null : mine.length ? nearby : onDayNamed(part, nearby)); // "Exam 1 (opens Thursday)" is due when the rest is
-            let title = titleOf(cell, thing, start, end);
+            const from = masked.lastIndexOf(";", thing.at) + 1, to = masked.indexOf(";", thing.end), entry = masked.slice(from, to < 0 ? masked.length : to);
+            let title = (column.role === "due" && cell.things.filter((t) => t.at >= from && t.end <= from + entry.length).length === 1 && wholeEntry(entry, thing, from)) || titleOf(masked, column.role !== null, thing, start, end);
             const lab = /^(?:reports?|write-?ups?|memos?|notebooks?|worksheets?)$/i.test(thing.text) ? r.cells.flatMap((c) => c.things).find((t) => t.kind === "lab" && /^lab\D*\d/i.test(t.text)) : null;
             if (whole)
                 title = `${whole}: ${title.toLowerCase()}`;
@@ -437,9 +473,12 @@ export function readText(input, on) {
             else if (VAGUE.test(title) && section && !PLAIN_HEADING.test(section) && (r.isProse || isNamed || findThings(section).length))
                 title = `${section}: ${title.toLowerCase()}`;
             if (!hit) {
-                const isLater = LATER.test(words) || r.cells.some((c) => LATER.test(c.text));
+                const isLater = r.isProse ? LATER.test(words.slice(thing.at)) : r.cells.some((c) => LATER.test(c.text));
+                if (r.isProse && /^\W*(?:if|unless|when)\b/i.test(words))
+                    return; // "If you miss an exam, you can take the final in finals week"
+                const isOptional = /\boptional\b[^.;,]{0,20}$/i.test(masked.slice(0, thing.at));
                 if (isLater && !(thing.kind === "homework" && isGeneral(thing)))
-                    push({ title, kind: thing.kind, due: null, sure: true, checks: [], quote });
+                    push({ title, kind: thing.kind, due: null, sure: !isOptional, checks: isOptional ? [OPTIONAL_CHECK] : [], quote });
                 else if (!isLater)
                     noteUndated(thing, r.isTable ? r.raw : words, quote);
                 return;
@@ -448,7 +487,9 @@ export function readText(input, on) {
             const clock = hit.time || (own && own.at > thing.at) ? null : findTimes(part)[0] ?? null;
             const dateCell = r.cells.findIndex((c) => c.hits.some((h) => h.day === hit.day && h.from === hit.from)), dateRole = r.cells[dateCell]?.column.role;
             const isWindow = !own && dateCell > r.cells.indexOf(cell) && dateRole !== "week" && dateRole !== "date"; // "Exam 1 | Feb 8 - Feb 10"
-            add({ title, hit: clock ? { ...hit, time: clock.time, note: clock.note ?? hit.note } : hit, thing, cue, viaRow: !own && !isWindow, borrowed: borrowed && !own, quote, column, moved: isEmail && /\bfrom\s*$/i.test(lead(hit)) });
+            add({ title, hit: clock ? { ...hit, time: clock.time, note: clock.note ?? hit.note } : hit, thing, cue, viaRow: !own && !isWindow, borrowed: borrowed && !own, quote, column, isTopic: isTopic(thing), moved: isEmail && /\bfrom\s*$/i.test(lead(hit)) });
+            if (isFinal && found.length)
+                alsoFinal.push(found.find((f) => sameThing(f, { title, due: hit.day })) ?? found.at(-1));
         });
         addUnusual();
         if (r.isProse)
@@ -550,16 +591,16 @@ export function readText(input, on) {
             add({ title: tidyTitle(lastThing.text), hit, thing: lastThing, cue: true, quote });
     }
     /** "due every Friday" */
-    function addRepeat(cell, thing, every, part, quote) {
-        const target = dayNumber(every[1] ?? every[2]);
+    function addRepeat(cell, thing, every, part, quote, skipWeeks) {
+        const target = dayNumber(every[1] ?? every[2] ?? every[3]);
         const title = tidyTitle(thing ? singular(thing.text) : cell.masked.slice(0, Math.max(0, cell.masked.search(DUE))));
         if (!title || title.split(" ").length > 6)
             return;
         const time = findTimes(part)[0];
         if (thing)
-            noteUsual(identify(thing.text).type, time?.time, target);
+            noteUsual(thing.text, time?.time, target);
         const term = rules.term ?? { start: on.today, end: addDays(on.today, 105) }, repeat = [];
-        const from = [term.start, on.today, cell.hits[0]?.day ?? ""].sort().at(-1); // "starting January 14"
+        const from = [addDays(mondayOf(term.start), 7 * skipWeeks), term.start, on.today, cell.hits[0]?.day ?? ""].sort().at(-1); // "starting January 14"
         for (let d = from; d <= term.end; d = addDays(d, 1))
             if (weekday(d) === target)
                 repeat.push(when(d, time?.time));
@@ -573,7 +614,7 @@ export function readText(input, on) {
         if (tellsWhen(words, thing !== null && happensOn(thing.kind, thing.text)))
             undated.push({ thing, quote });
     }
-    function add({ title, hit, thing, cue, quote, viaRow, borrowed, column, moved }) {
+    function add({ title, hit, thing, cue, quote, viaRow, borrowed, column, isTopic, moved }) {
         const kind = thing?.kind ?? kindOf(title), checks = [];
         const onlyWeek = hit.from && (viaRow || hit.week) ? `It only gives the week (${sayShort(hit.from)} to ${sayShort(hit.day)}), so this is the start of it. Check the exact day.` : "";
         let day = hit.day, sure = true;
@@ -587,10 +628,16 @@ export function readText(input, on) {
             checks.push(`It says ${WEEKDAYS[hit.saysWeekday]}, but ${sayShort(day)} is a ${WEEKDAYS[weekday(day)]}.`);
         if (hit.note)
             checks.push(hit.note);
-        if (!cue && !happensOn(kind, title)) {
+        if (isTopic) {
+            sure = false;
+            checks.push(TOPIC_CHECK);
+        }
+        else if (!cue && !happensOn(kind, title)) {
+            if (borrowed)
+                sure = false;
             if (kind === "lab" && !/report|write|memo|pre-?lab/i.test(title)) {
                 sure = false;
-                checks.push("This could be the lab session, not something due.");
+                checks.push(SESSION);
             }
             else {
                 checks.push("It doesn't say \"due\", so this could be the day it's assigned.");
@@ -600,24 +647,29 @@ export function readText(input, on) {
         }
         if (OPTIONAL.test(`${title} ${quote.length < 90 ? quote : ""}`)) {
             sure = false;
-            checks.push("It looks optional.");
+            checks.push(OPTIONAL_CHECK);
         }
         if (borrowed)
             checks.push("The date comes from the line above.");
-        if (on.term && !on.year && !written && (day < addDays(on.term.start, -14) || day > addDays(on.term.end, 14)))
-            checks.push("This is outside the term dates you set.");
+        if (on.term && !on.year && rules.term === on.term && (day < addDays(on.term.start, -14) || day > addDays(on.term.end, 14)))
+            checks.push(OUTSIDE);
         usedDays.add(hit.day).add(day);
         if (hit.isCounted)
             weekOne = weeks.first;
         const item = { title, kind, due: when(day, hit.time), sure, checks, quote: `${quoteStart}${quote}${quoteEnd}` };
         if (onlyWeek && daysBetween(day, hit.day) < 8)
             weekOnly.set(item, { monday: mondayOf(day), check: onlyWeek });
-        push(item);
+        if (weekNumber)
+            weekOf.set(item, weekNumber);
+        if (hit.from && thing && /^finals$/i.test(thing.text))
+            finalsWeek.push(item);
+        else
+            push(item);
     }
     function push(item) {
         if (!item.title)
             return;
-        const isSession = (f) => f.checks.some((c) => /lab session/.test(c));
+        const isSession = (f) => f.checks.includes(SESSION) || f.checks.includes(TOPIC_CHECK);
         const inWeek = (f, g) => { const w = weekOnly.get(f); return w !== undefined && mondayOf(dayOf(g.due)) === w.monday; };
         const twin = found.find((f) => !f.repeat && !item.repeat && isSession(f) === isSession(item) && sameThing(f, item) && (!f.due || !item.due || dayOf(f.due) === dayOf(item.due) || inWeek(f, item) || inWeek(item, f)));
         if (!twin) {
@@ -644,22 +696,54 @@ export function readText(input, on) {
         twin.sure ||= item.sure;
     }
     // ---------- finishing touches ----------
+    // "May 3-7: Finals" on the school's calendar only counts if nothing better turned up.
+    if (!found.some((f) => identify(f.title).type === "final"))
+        for (const f of finalsWeek.slice(0, 1))
+            push(f);
+    // "The homework on chapter 1 is due Tuesday of week 2" says nothing new if it's due every Tuesday.
+    const isSameFinal = (f) => identify(f.title).type === "final" && alsoFinal.some((g) => g !== f && g.due && (!f.due || weekOnly.has(f) || dayOf(f.due) === dayOf(g.due)));
+    // But a full list of dates knows better than the rule: it leaves out the breaks.
+    const isCovered = (f) => !f.repeat && !/\d/.test(f.title) && found.some((g) => g.repeat?.some((d) => f.due && dayOf(d) === dayOf(f.due)) && g.title === f.title && found.filter((x) => !x.repeat && x.title === f.title).length < g.repeat.length / 2);
+    // "Exams and quizzes will be announced", when the exams have dates
+    const saysNothing = (f) => !f.due && !f.repeat && /^(?:exam|quiz)$/i.test(f.title) && (f.kind === "quiz" || found.some((g) => g.due && g.kind === "exam" && identify(g.title).type !== "final"));
+    // What class is about, when another line says when it's due
+    const isRepeated = (f) => f.checks.includes(TOPIC_CHECK) && found.some((g) => g !== f && !g.checks.includes(TOPIC_CHECK) && sameThing(f, g));
+    for (const f of found)
+        if (!f.repeat && f.due && /\bfirst\b/i.test(f.quote)) { // "The first one is due January 29"
+            const g = found.find((g) => g.repeat && g.title === f.title), rest = g?.repeat.filter((d) => dayOf(d) >= dayOf(f.due));
+            if (g && rest?.length && dayOf(rest[0]) === dayOf(f.due))
+                Object.assign(g, { repeat: rest, due: rest[0] });
+        }
+    found.splice(0, found.length, ...found.filter((f) => !isCovered(f) && !isSameFinal(f) && !isRepeated(f) && !saysNothing(f)));
+    // The same name three times or more is something that comes back, not one thing with three dates.
+    const sameName = (f) => found.filter((g) => !g.repeat && g.due && g.title.toLowerCase() === f.title.toLowerCase());
+    const series = new Set(found.filter((f) => !f.repeat && f.due && !/\d/.test(f.title) && (sameName(f).length > 2 || (sameName(f).length > 1 && !/^(?:exam|project)$/.test(f.kind) && sameName(f).every((g) => weekOf.has(g))))));
     for (const f of found) {
-        const said = usual.get(identify(f.title).type) ?? usual.get(f.title.split(" ")[0].toLowerCase()) ?? (/^(?:exam|quiz)$/.test(f.kind) || /presentation|demo|review/i.test(f.title) ? undefined : usual.get("everything")), week = weekOnly.get(f);
-        if (week && said?.weekday !== undefined) {
+        const said = usualFor(f), week = weekOnly.get(f);
+        if (week && said.weekday !== undefined) {
             f.due = when(addDays(week.monday, (said.weekday + 6) % 7), timeOf(f.due));
             f.checks = f.checks.map((c) => (c === week.check ? `It only gives the week. Another line says this kind of work is due on a ${WEEKDAYS[said.weekday]}.` : c));
         }
-        if (said?.time && f.sure && f.due && !timeOf(f.due) && !f.repeat && !IN_CLASS.test(f.quote))
+        // Labs with a rule for when they're due are something to hand in.
+        if (said.type === "lab" && f.checks.includes(SESSION)) {
+            f.sure = true;
+            f.checks = f.checks.filter((c) => c !== SESSION);
+        }
+        if (said.time && f.sure && f.due && !timeOf(f.due) && !f.repeat && !IN_CLASS.test(f.quote))
             f.due = when(f.due, said.time);
-        const other = f.sure && !f.repeat && f.due ? found.find((g) => g !== f && g.sure && !g.repeat && g.due && dayOf(g.due) !== dayOf(f.due) && sameThing(f, g)) : null;
+        const other = f.sure && !f.repeat && f.due && !series.has(f) ? found.find((g) => g !== f && g.sure && !g.repeat && g.due && dayOf(g.due) !== dayOf(f.due) && sameThing(f, g)) : null;
         if (other)
             f.checks.push(`It also gives ${sayShort(dayOf(other.due))} for this.`);
-        if (f.repeat && found.filter((g) => !g.repeat && g.kind === f.kind).length > 1) {
+        if (other && f.checks.includes(OUTSIDE) && !other.checks.includes(OUTSIDE))
+            f.sure = false; // left over from another term
+        if (f.repeat && found.filter((g) => !g.repeat && g.kind === f.kind && isAlike(f.title, g.title)).length > 1) {
             f.sure = false;
             f.checks.push("Separate dates were found too, so adding this could double up.");
         }
     }
+    for (const f of series)
+        if (weekOf.has(f))
+            f.title = `Week ${weekOf.get(f)} ${/^[A-Z][a-z]+(?:$| [a-z])/.test(f.title) ? f.title[0].toLowerCase() + f.title.slice(1) : f.title}`;
     for (const { thing, quote } of undated) {
         // Not if the dates turned up somewhere else, like "Homework is due at the start of class" above a list of homework.
         const type = thing && identify(thing.text).type;
@@ -668,21 +752,29 @@ export function readText(input, on) {
     }
     found.sort((a, b) => sortKey(a.due).localeCompare(sortKey(b.due)));
     let warning;
-    if (written && on.term && !on.year && (written.end < on.term.start || written.start > on.term.end))
-        warning = `This syllabus says ${written.name}, which isn't your current term. If it was reused, check every date.`;
+    if (written && on.term && !on.year && !overlap(written, on.term))
+        warning = rules.term === on.term
+            ? `This syllabus says ${written.name}, but its dates fit your current term, so that's how they were read. Check a few of them.`
+            : `This syllabus says ${written.name}, which isn't your current term. If it was reused, check every date.`;
     const reused = !isEmail && !warning && yearByWeekdays(allHits);
     if (reused)
-        warning = `The weekdays in this syllabus fit ${reused.year}, not ${allHits[0].day.slice(0, 4)}. It may be an old one, so check every date.`;
+        warning = `The weekdays in this syllabus fit ${reused.year}, not ${reused.not}. It may be an old one, so check every date.`;
     const seen = new Set(), listed = unused.filter((u) => !seen.has(u.day + u.quote) && seen.add(u.day + u.quote)).sort((a, b) => (a.day ?? "9").localeCompare(b.day ?? "9"));
     return { found, unused: listed, weights: isEmail ? [] : findWeights(studied.flat().map((r) => (r.isTable ? r.cells.map((c) => c.masked.replace(/\u0001+/g, " ")).join("\t") : r.raw))), warning, weekOne };
+}
+/** Could one be a shorter name for the other? "Reading quiz" and "Quiz 3" could. "Reading responses" and "HW 3" couldn't. */
+function isAlike(a, b) {
+    const nameless = (s) => !findThings(s).length;
+    if (nameless(a) || nameless(b))
+        return detailsOf(a).some((w) => detailsOf(b).includes(w));
+    const [x, y] = [detailsOf(a), detailsOf(b)];
+    return x.every((w) => y.includes(w)) || y.every((w) => x.includes(w));
 }
 const dayNumber = (word) => ["sun", "mon", "tue", "wed", "thu", "fri", "sat"].indexOf(word.slice(0, 3).toLowerCase());
 /** A short line on its own that names what comes next. */
 const isHeading = (r) => !r.isTable && !r.isProse && !r.cells[0].hits.length && !DUE.test(r.raw) && r.raw.split(/\s+/).length < 9 && !/^•|[.;,]$/.test(r.raw);
 /** "Jan 25: moments, HW 2" and not "HW 2: Jan 25". */
 const leadsWithDate = (r) => r.isTable || (r.date !== null && r.date.at < 14 && !r.cells[0].things.some((t) => t.at < r.date.at));
-/** Leave out "your", "(15%)" and "(20 points)". */
-const plainName = (s) => tidyTitle(tidyTitle(s.replace(/\([^)]*(?:%|\bpoints?|\bpts)[^)]*\)?/gi, " ")).replace(/^(?:your|our|an?|the)\s+(?=\S)/i, ""));
 /** These happen on their date, so nobody writes "due" next to it. */
 const happensOn = (kind, title) => kind === "exam" || kind === "quiz" || /presentation|demo|evaluation|design review|milestone|deliverable/i.test(title);
 /** In "Exams open at 8 AM and close at 11:59 PM", the second one. */
@@ -720,33 +812,4 @@ function pickDate(cells) {
             return c.things.length ? first : c.hits[0] === first ? span(c) : first;
     }
     return null;
-}
-/** Where one piece of work ends and the next begins: the last comma, "and" or slash between them. */
-function cutBetween(text, from, to) {
-    let cut = to;
-    for (const m of text.slice(from, to).matchAll(/[;,/&+|•(]|\band\b|[.:]\s/gi))
-        cut = from + m.index + m[0].length;
-    // Dates in between belong to whichever side they touch, so never cut through one.
-    while (cut < to && text[cut] === "\u0001")
-        cut++;
-    return cut;
-}
-/** "HW 3: Shear and moment" from "Beams, HW 3: Shear and moment due 1/20". */
-function titleOf(cell, thing, start, end) {
-    const masked = blank(cell.masked, findTimes(cell.masked));
-    const isSentence = cell.column.role === null && !/:\s*$/.test(masked.slice(0, thing.at)) && (masked.split(" ").length > 9 || /^\W*(?:bring|submit|turn|hand|write|complete|finish|prepare|read|start|begin|post|send|e?mail|upload|give|take|present|discuss)\b/i.test(masked) || /\b(?:is|are|will|has|have|must|should|can|may|there|we|i['’]m|we['’]ll)\b/i.test(masked));
-    const name = singular(thing.text);
-    if (isSentence)
-        return tidyTitle(name);
-    const plain = (s) => s.replace(/\u0001+/g, " \u0001 ").replace(/\([^)]*(?:%|points?|pts|in[- ]class|\u0001)[^)]*\)?/gi, " ")
-        .replace(LATER, "\u0001").replace(/\b(?:in\s+(?:class|lab|lecture|recitation)|(?:at\s+the\s+)?(?:start|beginning|end)\s+of\s+(?:class|lab)|is|are|will\s+be|must\s+be|submit(?:ted)?|turn(?:ed)?\s+in|on\s+(?:brightspace|d2l|canvas|paper))\b/gi, " ")
-        .replace(/\b(?:assigned|posted|released|available|opens?|closes?|scheduled|held|given|takes?\s+place|during)\b/gi, " ").replace(/\b(?:time|date)(?:\s+and\s+(?:time|date))?\b/gi, " ");
-    let tail = plain(masked.slice(thing.end, end)).split(/[\u0001;•]|\bdue\b|\bdeadline\b/i)[0]
-        .replace(/(?:[\s,;:(–—-]|\b(?:on|this|next|(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?)\b\.?)+$/i, "");
-    if (tail.length > 42 || !/[a-z0-9]/i.test(tail))
-        tail = "";
-    let lead = plain(masked.slice(start, thing.at)).split(/\u0001|[,;:/|•–—]|\bdue\b/i).at(-1).replace(/^[\s\d.)*-]+/, "");
-    if (/\d/.test(thing.text) || lead.trim().split(/\s+/).length > 3 || /\b(?:week|wk|the|and|of|for|to|your|our)\b/i.test(lead))
-        lead = "";
-    return tidyTitle(`${lead}${name}${tail}`);
 }

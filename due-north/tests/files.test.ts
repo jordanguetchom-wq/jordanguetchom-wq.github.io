@@ -160,7 +160,7 @@ test("the weekday can sit on its own line above the date, or below it", () => {
     word("1", 72, 689), word("Tue", 120, 689), word("Fluids", 180, 689), word("1/12", 120, 678), word("Ch. 1", 180, 678),
     word("2", 72, 667), word("Thu", 120, 667), word("Pressure", 180, 667), word("HW 1", 320, 667), word("1/14", 120, 656), word("Ch. 2", 180, 656),
     word("Tue", 120, 645), word("Final exam", 180, 645), word("5/4", 120, 634)];
-  assert.equal(layOut([above]), "Class\tDate\tTopic\tDue\n1\tTue 1/12\tFluids Ch. 1\t\n2\tThu 1/14\tPressure Ch. 2\tHW 1\n\tTue 5/4\tFinal exam\t");
+  assert.equal(layOut([above]), "Class\tDate\tTopic\tDue\n1\tTue 1/12\tFluids; Ch. 1\t\n2\tThu 1/14\tPressure Ch. 2\tHW 1\n\tTue 5/4\tFinal exam\t");
   const below = [...heads, word("1", 72, 689), word("1/12", 120, 689), word("Fluids", 180, 689), word("Tue", 120, 678), word("2", 72, 667), word("1/14", 120, 667), word("Pressure", 180, 667), word("HW 1", 320, 667), word("Thu", 120, 656)];
   assert.equal(layOut([below]), "Class\tDate\tTopic\tDue\n1\t1/12 Tue\tFluids\t\n2\t1/14 Thu\tPressure\tHW 1");
 });
@@ -212,4 +212,37 @@ test("tells files apart by what's inside, not by name", () => {
 
 test("a saved web page turns into rows and cells", () => {
   assert.equal(htmlText("<style>p{}</style><p>Due&nbsp;dates</p><table><tr><td>HW 1</td><td>1/20</td></tr></table><script>x</script>"), "Due dates\nHW 1\t1/20");
+});
+
+test("in a Word table, lines that finish a phrase are joined to it, and the others are kept apart", async () => {
+  const cell = (...lines: string[]) => `<w:tc>${lines.map((l) => `<w:p><w:r><w:t>${l}</w:t></w:r></w:p>`).join("")}</w:tc>`;
+  const xml = `<w:document><w:body><w:tbl><w:tr>${cell("Date")}${cell("Due")}</w:tr><w:tr>${cell("2/17")}${cell("Submit Instructions", "(Rough Draft)")}</w:tr><w:tr>${cell("2/19")}${cell("Grammar &amp;", "Punctuation Exam")}</w:tr><w:tr>${cell("2/22")}${cell("HW 1", "Quiz 2", "Tuesday 2/23: Report due", "Friday 2/26: Exam 1")}</w:tr><w:tr>${cell("3/1")}${cell("Final Projects and</w:t><w:br/><w:t>Group Evaluations</w:t><w:br/><w:t>HW 5")}</w:tr></w:tbl></w:body></w:document>`;
+  assert.equal(await docxText(zip({ "word/document.xml": xml })), "Date\tDue\n2/17\tSubmit Instructions (Rough Draft)\n2/19\tGrammar & Punctuation Exam\n2/22\tHW 1; Quiz 2; Tuesday 2/23: Report due; Friday 2/26: Exam 1\n3/1\tFinal Projects and Group Evaluations; HW 5");
+});
+
+test("in a table made with white space, a short line under another is something else", () => {
+  const page = [
+    word("Date", 72, 700), word("Topic", 140, 700),
+    word("4/6", 72, 688), word("Design rules for sheet metal parts and", 140, 688), word("why corners tear", 140, 676),
+    word("4/13", 72, 664), word("Module review", 140, 664), word("HW 4 due Friday 4/16", 140, 652),
+    word("4/27", 72, 640), word("Tuesday 4/27: Project showcase", 140, 640), word("Thursday 4/29: Project report due", 140, 628),
+  ];
+  assert.equal(layOut([page]), "Date\tTopic\n4/6\tDesign rules for sheet metal parts and why corners tear\n4/13\tModule review; HW 4 due Friday 4/16\n4/27\tTuesday 4/27: Project showcase; Thursday 4/29: Project report due");
+});
+
+test("two headings with hardly any space between them", () => {
+  const page = [
+    word("Week", 72, 700), word("Material Covered", 98, 700), word("Remarks", 330, 700),
+    word("1", 80, 680), word("Introduction", 98, 680), word("LAB1", 330, 680),
+    word("2", 80, 660), word("Variables", 98, 660), word("LAB2", 330, 660),
+    word("3", 80, 640), word("Types", 98, 640), word("LAB3", 330, 640),
+  ];
+  assert.equal(layOut([page]), "Week\tMaterial Covered\tRemarks\n1\tIntroduction\tLAB1\n2\tVariables\tLAB2\n3\tTypes\tLAB3");
+});
+
+test("a line at the top or bottom of every page isn't part of the text", () => {
+  const page = (n: number, y: number, text: string) => [word("Course Syllabus 101", 72, 760), word(text, 72, y), word("Dept. of Examples", 72, 40), word(`page ${n}`, 300, 40)];
+  assert.equal(layOut([page(1, 700, "HW 1 is due"), page(2, 700, "on January 20."), page(3, 700, "HW 2 is due January 27.")]), "HW 1 is due\non January 20.\n\nHW 2 is due January 27.");
+  const weeks = (n: number) => [word(`Week ${n}`, 72, 760), word(`HW ${n} due Friday`, 72, 740)];
+  assert.match(layOut([weeks(1), weeks(2), weeks(3)]), /Week 2/, "but a week's heading is, even if there's one at the top of each page");
 });

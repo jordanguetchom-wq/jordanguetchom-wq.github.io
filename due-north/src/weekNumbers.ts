@@ -44,11 +44,11 @@ const ORDINALS = "first second third fourth fifth sixth seventh eighth ninth ten
 const toNumber = (word: string) => (/^\d/.test(word) ? parseInt(word) : (NUMBERS.indexOf(word.toLowerCase()) + 1) || ORDINALS.indexOf(word.toLowerCase()) + 1);
 
 /** "Friday of", "the end of", or nothing. */
-const LEAD = `(?:\\b(?:${WEEKDAY}|(?:the\\s+)?(end|close|start|beginning))(?:\\s+(?:of|in|during)\\s+|\\s*[,(]\\s*|\\s+)(?:the\\s+)?)?`;
+const LEAD = `(?:\\b(?:${WEEKDAY}(?:\\s+(?:night|evening|morning|afternoon))?|(?:the\\s+)?(end|close|start|beginning))(?:\\s+(?:of|in|during)\\s+|\\s*[,(]\\s*|\\s+)(?:the\\s+)?)?`;
 /** ", Friday" or "(Friday)" or "on Friday" */
 const TAIL = `(?:(?:\\s*[,(–—-]\\s*|\\s+)(?:on\\s+)?(?:the\\s+)?${WEEKDAY}(?![a-z])\\)?)?`;
-/** "Two hours per week" and "every second week" count something else. */
-const NOT_A_COUNT = "(?<!\\b(?:per|each|every|one|a)\\s+)";
+/** "Two hours per week" and "every second week" count something else, and "except week 14" leaves one out. */
+const NOT_A_COUNT = "(?<!\\b(?:per|each|every|one|a|except|except\\s+(?:for|in|during)|excluding)\\s+)";
 const END = "(?![\\d%]|\\s*%|[/:.]\\d)";
 const ONE = new RegExp(`${LEAD}${NOT_A_COUNT}\\b(?:weeks?|wks?\\.?)\\s*#?\\s*(\\d{1,2}|${NUMBERS.join("|")})\\b${END}${TAIL}`, "gi");
 const NTH = new RegExp(`${LEAD}${NOT_A_COUNT}\\b(\\d{1,2}(?:st|nd|rd|th)|${ORDINALS.join("|")})\\s+week\\b(?:\\s+of\\s+(?:the\\s+)?(?:class(?:es)?|semester|term|quarter|course|school|instruction)\\b)?(?!\\s+of\\b)${TAIL}`, "gi");

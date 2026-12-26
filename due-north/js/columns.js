@@ -8,7 +8,9 @@ export function readHeader(cells) {
     return columns && columns.filter((c) => c.role).length >= 2 && columns.some((c) => c.role && c.role !== "work" && c.role !== "topic") ? columns : null;
 }
 export function readHeadings(headings) {
-    const times = headings.map((h) => findTimes(h)[0]), cells = headings.map((h, i) => (times[i] ? h.slice(0, times[i].at) + h.slice(times[i].end) : h));
+    // "Lecture Topics (room 204)" and "Date '27" are still headings.
+    const times = headings.map((h) => findTimes(h)[0]), cells = headings.map((h, i) => (times[i] ? h.slice(0, times[i].at) + h.slice(times[i].end) : h).replace(/(?<=\S\s*)\((?![^)]*\bdue\b)[^)]*\)/gi, " ").replace(/(?<=[a-z]\s*)(?:['’]\d\d|\b20\d\d)\b/gi, " "))
+        .map((c) => (c.trim().split(/\s+/).length > 5 ? c.split(/[:;]/)[0] : c)); // "Assignment Due: Quizzes before class; others as noted"
     if (cells.length < 2 || cells.some((c) => c.trim().split(/\s+/).length > 5 || /\d/.test(c)))
         return null;
     // One weekday on its own is part of a date. A grid has several, or a Week column beside it.
@@ -21,11 +23,11 @@ export function readHeadings(headings) {
         if (isWeekday(c))
             return { role: "day", noun: null, weekday };
         const role = /\bread/i.test(c) ? "topic" : /\bdue\b|deadline|\b(?:hand|turn)(?:ed)?[\s-]+in\b|\bsubmi(?:t|ssions?)\b|^deliverables?$/i.test(c) ? "due"
-            : /\b(?:assigned|out|posted|released|given|available|issued)\b/i.test(c) ? "assigned"
+            : /\b(?:assign(?:ed|s)?|out|posted|released|given|available|issued)\b/i.test(c) ? "assigned"
                 : /^(?:dates?|days?|when|(?:class|meeting)\s+dates?)$/i.test(c) ? "date"
                     : /^(?:weeks?(?:\s+of)?|wk|(?:week\s+)?(?:begins|beginning|starts|starting|commencing)|#|no\.?|class|lectures?|lec\.?|session|module)$/i.test(c) ? "week"
                         : noun || /^(?:assessments?|activit(?:y|ies)|graded\s+work|to\s?-?do)$/i.test(c) ? "work"
-                            : /topic|content|subject|material|chapter|section|reading|notes?|description|lecture/i.test(c) ? "topic" : null;
+                            : /topic|content|subject|material|chapter|section|reading|notes?|description|lecture|agenda|activit|plan\b/i.test(c) ? "topic" : null;
         const isWork = role === "due" || role === "work";
         return { role, noun, isWeeks: /^(?:weeks?|wk)\.?\s*#?$/i.test(c), weekday: isWork ? weekday : undefined, time: isWork ? times[i]?.time : undefined };
     });

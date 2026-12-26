@@ -54,6 +54,8 @@ export function sameThing(a: { title: string; due: When | null }, b: { title: st
   if (stages(x.words) !== stages(y.words) && !(sameDay && (!stages(x.words) || !stages(y.words)))) return false;
   if (x.number || y.number) return x.number && y.number ? x.number === y.number : sameDay;
   if (x.type === "final") return true;
+  const digits = (words: string[]) => words.filter((w) => /^\d+$/.test(w)), [m, n] = [digits(x.words), digits(y.words)];
+  if (m.length && n.length && !m.some((d) => n.includes(d))) return false; // "Ch. 2 quiz" and "Ch. 6 quiz"
   const shared = x.words.filter((w) => y.words.includes(w)).length, all = new Set([...x.words, ...y.words]).size;
   if (all === 0) return sameDay || x.type === "exam"; // "Midterm" twice is one midterm. "Quiz" twice is two quizzes.
   return shared / all >= (x.type === "other" || !sameDay ? 0.6 : 0.3) || (sameDay && (!x.words.length || !y.words.length));
