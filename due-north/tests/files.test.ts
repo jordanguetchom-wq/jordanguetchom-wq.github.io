@@ -65,6 +65,32 @@ test("the week number and its dates can sit on two lines of one cell", () => {
   assert.equal(layOut([page]), "Week\tTopic\tDue\nWeek 1 1/11 – 1/15\tIntro\t\nWeek 2 1/18 – 1/22\tForces and moments\tHW 1 due Thursday");
 });
 
+test("a table without dates in its headings still gets its wrapped cells joined", () => {
+  const page = [
+    word("Assessment", 72, 700), word("Weight", 170, 700), word("Details", 240, 700),
+    word("Homework", 72, 686), word("25%", 170, 686), word("Six assignments, sent in", 240, 686), word("online. Due 1/26 and 2/9.", 240, 674),
+    word("Case report", 72, 662), word("15%", 170, 662), word("Groups of three. Due", 240, 662), word("April 27 by 5 pm.", 240, 650),
+  ];
+  assert.equal(layOut([page]), "Assessment\tWeight\tDetails\nHomework\t25%\tSix assignments, sent in online. Due 1/26 and 2/9.\nCase report\t15%\tGroups of three. Due April 27 by 5 pm.");
+});
+
+test("a month grid keeps each note with its day", () => {
+  const at = [72, 144, 216, 288, 360, 432, 504], days = "Sun Mon Tue Wed Thu Fri Sat".split(" ");
+  const page = [...days.map((d, i) => word(d, at[i], 700)), ...[1, 2, 3, 4, 5, 6].map((n, i) => word(String(n), at[i + 1], 680)), word("Lab 3 due", at[2], 666), word("HW 3 due", at[5], 666), ...[7, 8, 9, 10, 11, 12, 13].map((n, i) => word(String(n), at[i], 620)), word("Quiz 2", at[4], 606)];
+  assert.equal(layOut([page]).split(/\n+/).slice(1).join("\n"), "\t1\t2 Lab 3 due\t3\t4\t5 HW 3 due\t6\n7\t8\t9\t10\t11 Quiz 2\t12\t13");
+});
+
+test("the weekday can sit on its own line above the date, or below it", () => {
+  const heads = [word("Class", 72, 700), word("Date", 120, 700), word("Topic", 180, 700), word("Due", 320, 700)];
+  const above = [...heads,
+    word("1", 72, 689), word("Tue", 120, 689), word("Fluids", 180, 689), word("1/12", 120, 678), word("Ch. 1", 180, 678),
+    word("2", 72, 667), word("Thu", 120, 667), word("Pressure", 180, 667), word("HW 1", 320, 667), word("1/14", 120, 656), word("Ch. 2", 180, 656),
+    word("Tue", 120, 645), word("Final exam", 180, 645), word("5/4", 120, 634)];
+  assert.equal(layOut([above]), "Class\tDate\tTopic\tDue\n1\tTue 1/12\tFluids Ch. 1\t\n2\tThu 1/14\tPressure Ch. 2\tHW 1\n\tTue 5/4\tFinal exam\t");
+  const below = [...heads, word("1", 72, 689), word("1/12", 120, 689), word("Fluids", 180, 689), word("Tue", 120, 678), word("2", 72, 667), word("1/14", 120, 667), word("Pressure", 180, 667), word("HW 1", 320, 667), word("Thu", 120, 656)];
+  assert.equal(layOut([below]), "Class\tDate\tTopic\tDue\n1\t1/12 Tue\tFluids\t\n2\t1/14 Thu\tPressure\tHW 1");
+});
+
 test("a table that runs onto the next page keeps its columns", () => {
   const one = [word("Date", 72, 700), word("Topic", 150, 700), word("Assigned", 300, 700), word("Due", 420, 700), word("1/20", 72, 688), word("Stress", 150, 688)];
   const two = [word("1/27", 72, 700), word("HW 2", 420, 700)];

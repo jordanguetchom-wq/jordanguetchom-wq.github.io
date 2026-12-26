@@ -264,3 +264,87 @@ test("list items without bullets stay apart, and optional work starts unticked",
   assert.equal(r.found[0].sure, false);
   assert.deepEqual(got(syllabus("The formal report for this course is due on Friday,\nJanuary 22 in class.")), ["Formal report | 2027-01-22"]);
 });
+
+test("an assessment table with the dates buried in a details column", () => {
+  const r = syllabus(`Assessment\tWeight\tDetails
+Homework\t25%\tSix assignments, submitted online. Due 1/26, 2/9 and 2/23 at 11:59 pm.
+Case report\t15%\tGroups of three. Due Tuesday, April 27 by 5 pm.`);
+  assert.deepEqual(got(r), ["Assignment 1 | 2027-01-26T23:59", "Assignment 2 | 2027-02-09T23:59", "Assignment 3 | 2027-02-23T23:59", "Case report | 2027-04-27T17:00"]);
+});
+
+test("a time in its own column, and a 'To hand in' column", () => {
+  assert.deepEqual(got(syllabus("FINAL\t05/05/2027\t7:30 AM - 9:30 AM")), ["FINAL | 2027-05-05T07:30"]);
+  assert.deepEqual(got(syllabus("Date\tLecture\tTo hand in\nFeb 18\tFasteners\tProject topic\nFeb 23\tBolts\tRead 8.2")), ["Project topic | 2027-02-18"]);
+});
+
+test("the first is due..., the second..., the third...", () => {
+  const r = syllabus("Students write three case analyses of about 800 words each. The first is due on February 5, the second on March 5, and the third on April 16.");
+  assert.deepEqual(got(r), ["Case analysis 1 | 2027-02-05", "Case analysis 2 | 2027-03-05", "Case analysis 3 | 2027-04-16"]);
+  assert.deepEqual(got(syllabus("A midterm exam will be given on Tuesday, March 2, and a final exam on Friday, May 7, 10:15 a.m. to 12:15 p.m.")), ["Midterm exam | 2027-03-02", "Final exam | 2027-05-07T10:15"]);
+});
+
+test("a month laid out like a wall calendar", () => {
+  const r = syllabus(`February 2027
+Sun\tMon\tTue\tWed\tThu\tFri\tSat
+\t1\t2 Lab 3 due\t3\t4\t5 HW 3 due\t6
+7\t8\t9\t10\t11 Quiz 2\t12 HW 4 due\t13`);
+  assert.deepEqual(got(r), ["Lab 3 | 2027-02-02", "HW 3 | 2027-02-05", "Quiz 2 | 2027-02-11", "HW 4 | 2027-02-12"]);
+});
+
+test("emails: pushed back, posted earlier, and things that must be uploaded", () => {
+  assert.deepEqual(got(email("Because of the snow day I'm pushing the exam back to Thursday the 11th.")), ["Exam | 2027-02-11"]);
+  assert.deepEqual(got(email("I've posted HW 4 on Brightspace. It's due next Wednesday by 5pm. HW 3 solutions are posted too.")), ["HW 4 | 2027-01-20T17:00"]);
+  assert.deepEqual(got(email("Also, the Design Review 1 slides need to be uploaded by noon on 2/12.")), ["Design Review 1 slides | 2027-02-12T12:00"]);
+  assert.deepEqual(got(email("An assignment has been added: Homework 5: Fatigue\nDue: Feb 12, 2027 11:59 PM")), ["Homework 5: Fatigue | 2027-02-12T23:59"]);
+});
+
+test("dates it couldn't place are listed, so a miss can be seen", () => {
+  const r = syllabus(`HW 1 due Jan 22
+Zorbing checkoff happens Feb 9 in the shop
+No class Jan 18
+Week\tTopic\tDue
+Jan 25\tForces\tHW 2
+Feb 1\tMoments\t`);
+  assert.deepEqual(got(r), ["HW 1 | 2027-01-22", "HW 2 | 2027-01-25"]);
+  assert.deepEqual(r.unused.map((u) => `${u.day} | ${u.quote} | ${u.aside}`), ["2027-01-18 | No class Jan 18 | true", "2027-02-01 | Feb 1  ·  Moments | true", "2027-02-09 | Zorbing checkoff happens Feb 9 in the shop | false"], "days off and plain lectures are set aside");
+});
+
+test("a date borrowed from the row above always says so", () => {
+  const r = syllabus("Date\tTopic\tDue\nTue 1/12\tFluids\t\n\tPressure\tHW 1");
+  assert.deepEqual(got(r), ["HW 1 | 2027-01-12"]);
+  assert.match(r.found[0].checks.join(), /line above/);
+});
+
+test("lists of due dates for something named a sentence earlier", () => {
+  const r = syllabus("Homework will be assigned every other week. Tentative due dates are January 27, February 10, and April 14.");
+  assert.deepEqual(got(r), ["Homework 1 | 2027-01-27", "Homework 2 | 2027-02-10", "Homework 3 | 2027-04-14"]);
+  assert.deepEqual(got(syllabus("Scripts are due March 24 and the finished episode is due April 21 at 6 pm.")), ["Scripts | 2027-03-24", "Finished episode | 2027-04-21T18:00"]);
+});
+
+test("a table whose first column is just a number", () => {
+  const r = syllabus("Project\tTopic\tHanded out\tReport due\n1\tTruss code\tFeb 3\tFeb 19\n2\tPlate with a hole\tFeb 24\tMar 19");
+  assert.deepEqual(got(r), ["Project 1: Truss code | 2027-02-19", "Project 2: Plate with a hole | 2027-03-19"]);
+});
+
+test("an exam open for a few days is due on the last one", () => {
+  const r = syllabus("Exam 1\tFeb 8 - Feb 10\tChapters 1-6\nExam 2\tMar 22 - Mar 24\tChapters 7-13");
+  assert.deepEqual(got(r), ["Exam 1 | 2027-02-10", "Exam 2 | 2027-03-24"]);
+  assert.match(r.found[0].checks.join(), /last day/);
+});
+
+test("two weekly things in one sentence", () => {
+  const r = syllabus("Each week has a reading quiz (due Fridays at 11:59 PM) and a homework set (due Sundays at 11:59 PM).");
+  assert.deepEqual(r.found.map((f) => `${f.title} | ${f.due} | ${f.repeat!.length}`), ["Reading quiz | 2027-01-15T23:59 | 17", "Homework set | 2027-01-17T23:59 | 16"]);
+});
+
+test("'the final op-ed' is not a final exam, and bullets from a PDF are not table cells", () => {
+  const r = syllabus("•\tOp-ed (20%): Write 700 words on a local issue. Bring a printed draft to class on\nFebruary 17. The final op-ed is due February 24.\n•\tReflection: due no later than May 3.");
+  assert.deepEqual(got(r), ["Draft | 2027-02-17", "Final op-ed | 2027-02-24", "Reflection | 2027-05-03"]);
+  assert.equal(got(syllabus("The final is on May 5."))[0], "Final | 2027-05-05");
+  assert.equal(got(syllabus("Final - Thursday, May 6, 8-10 am"))[0], "Final | 2027-05-06T08:00");
+});
+
+test("weights in a sentence", () => {
+  const r = syllabus("Your course grade is made up of homework (30%), three projects (45%), and a take-home final exam (25%).");
+  assert.deepEqual(r.weights.map((w) => [w.name, w.percent]), [["Homework", 30], ["Projects", 45], ["Take-home final exam", 25]]);
+});

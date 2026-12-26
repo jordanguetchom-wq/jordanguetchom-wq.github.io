@@ -153,6 +153,11 @@ export function findDates(text: string, rules: DateRules): DateHit[] {
       const n = COUNT[m[1].toLowerCase()] ?? +m[1];
       return { at, end, day: addDays(now, n * (m[2].toLowerCase() === "week" ? 7 : 1)), time: null };
     });
+    // Thursday the 11th
+    each(`\\b${WEEKDAY},?\\s+(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)\\b(?!\\s+(?:of|${MONTH}))`, (m, at, end) => {
+      const next = Array.from({ length: 100 }, (_, i) => addDays(now, i)).filter((d) => +d.slice(8) === +m[2]);
+      return said(next.find((d) => weekday(d) === weekdayNumber(m[1])) ?? next[0] ?? null, m[1], { at, end });
+    });
     // Friday, this Friday, next Friday, a week from Friday
     each(`\\b(?:(a\\s+week\\s+from|this|next|on)\\s+(?:coming\\s+)?)?${WEEKDAY}(?![a-z])`, (m, at, end) => {
       const lead = (m[1] ?? "").toLowerCase(), target = weekdayNumber(m[2]);

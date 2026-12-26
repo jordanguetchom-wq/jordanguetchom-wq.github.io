@@ -14,16 +14,17 @@ export interface Thing {
 /** "3", "#3", "No. 3", "(3)", "3a", "II". Not "25%", "20 points" or "8:00". */
 const NUMBER = "(?:\\s*[-(]?\\s*(?:#|no\\.?|number|num\\.?)?\\s*(?:\\d{1,2}[a-d]?|[IVX]{1,4})\\b\\)?(?!\\s*(?:%|points?\\b|pts?\\b|[/:]\\d|\\.\\d)))?";
 const ADJ = "(?:final|term|group|team|design|course|senior|capstone|semester|research|class|individual|mini|progress|written|oral|technical|engineering|rough|first|second|project|formal|complete|revised|short|annotated|preliminary|interim|midterm)";
-const NOUN = "(?:projects?|presentations?|papers?|essays?|reports?|proposals?|posters?|portfolios?|prototypes?|demos?|demonstrations?|milestones?|deliverables?|drafts?|memos?|case\\s+stud(?:y|ies)|abstracts?|outlines?|bibliograph(?:y|ies))";
+const NOUN = "(?:projects?|presentations?|papers?|essays?|reports?|proposals?|posters?|portfolios?|prototypes?|demos?|demonstrations?|milestones?|deliverables?|drafts?|memos?|case\\s+(?:stud(?:y|ies)|analys[ei]s)|abstracts?|outlines?|op-?eds?|podcasts?|bibliograph(?:y|ies))";
 const LAB_NOUN = "(?:reports?|write-?ups?|notebooks?|assignments?|memos?|practicals?|worksheets?)";
 
 const PATTERNS: [Kind, string][] = [
   ["exam", `(?:(?:comprehensive|cumulative|take-?home|in-?class|unit|evening|written|oral|make-?up)\\s+)*(?:(?:final|semester|mid-?\\s?term)\\s+)?exam(?:ination)?s?\\b${NUMBER}`],
   ["exam", `mid-?\\s?terms?\\b(?:\\s+(?:exam(?:ination)?|test)s?\\b)?${NUMBER}`],
   ["exam", `(?:(?:unit|chapter|major)\\s+tests?\\b${NUMBER}|tests?\\s*#?\\s*\\d{1,2}\\b)`],
-  ["exam", "finals?\\b(?!\\s+(?:grades?|projects?|reports?|papers?|presentations?|designs?|drafts?|versions?|scores?|averages?|course|week|submissions?|posters?|demos?|deliverables?|products?|answers?|portfolios?|proposals?|labs?|assignments?|homework|copy|semester|percent|essays?|memos?|class|day|exam))"],
+  // "The final" is an exam only when nothing it could describe follows: not "final report" or "final op-ed".
+  ["exam", "finals?\\b(?=\\s*(?:$|[^A-Za-z\\s]|(?:is|are|will|was|on|at|in|and|or|has|have|covers?|counts|due|takes|during|by|worth|held|scheduled|to|for|from|week\\s+of|(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*)\\b))"],
   ["quiz", `(?:(?:reading|syllabus|online|weekly|lab|chapter|safety|in-?class)\\s+)*quiz(?:zes)?${NUMBER}`],
-  ["homework", `(?:(?:written|online|weekly|programming|matlab|reading|computer|homework|hw|coding)\\s+)*(?:home\\s?works?|hmwk|hws?|h\\.w\\.|assignments?|asgn|problem\\s+sets?|p-?sets?)${NUMBER}`],
+  ["homework", `(?:(?:written|online|weekly|programming|matlab|reading|computer|homework|hw|coding)\\s+)*(?:home\\s?works?|hmwk|hws?|h\\.w\\.|assignments?|asgn|problem\\s+sets?|p-?sets?)(?:\\s+sets?\\b)?${NUMBER}`],
   ["homework", "ps\\s*#?\\s*\\d{1,2}\\b"],
   ["lab", `pre-?\\s?labs?\\b${NUMBER}`],
   ["lab", `lab(?:oratory)?\\s+${LAB_NOUN}\\b${NUMBER}`],

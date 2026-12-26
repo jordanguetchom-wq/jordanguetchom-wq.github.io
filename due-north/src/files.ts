@@ -1,7 +1,7 @@
 // Gets plain text out of whatever file the professor posted: PDF, Word, a saved web page or a text file.
 // Tables come out as rows with a tab between cells, which is what readText expects.
 
-import { readHeader, type Column } from "./readText.js";
+import { readHeader, readHeadings, type Column } from "./readText.js";
 
 export interface PdfText { str: string; transform: number[]; width: number; height: number }
 export type FileKind = "pdf" | "docx" | "calendar" | "old word" | "picture" | "html" | "text";
@@ -47,7 +47,11 @@ function cellsOf(line: PageLine, stops: number[] = []): Cell[] {
 /** A PDF only stores bits of text and where they sit on the page. This puts them back into lines and table rows. */
 export function layOut(pages: PdfText[][]): string {
   const lines = pages.flatMap(linesOf), out: Line[] = [];
-  const headingsIn = (l: PageLine) => { const cells = cellsOf(l); return cells.length > 1 ? readHeader(cells.map((c) => c.text)) : null; };
+  /** Any table's headings will do here, even without a date column. */
+  const headingsIn = (l: PageLine) => {
+    const cells = cellsOf(l).map((c) => c.text);
+    return readHeader(cells) ?? (cells.length > 2 && cells.some((c) => /^(?:weight|percent(?:age)?|points|value|details|description|requirements?|component|assessment|% of grade)$/i.test(c)) ? readHeadings(cells) : null);
+  };
   for (let i = 0; i < lines.length; i++) {
     const heads = cellsOf(lines[i]), roles = headingsIn(lines[i]);
     out.push({ gapBefore: lines[i].gapBefore, cells: heads.map((c) => c.text), roles: null });
@@ -67,6 +71,7 @@ export function layOut(pages: PdfText[][]): string {
 
 const FULL_DATE = /^(?:[A-Za-z]{1,9}\.?,?\s+)?(?:\d{1,2}\/\d{1,2}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*\d|\d{1,2}[ -](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/i;
 
+const JUST_WEEKDAY = /^(?:(?:sun|mon|tue|wed|thu|fri|sat)[a-z]*\.?|M|Tu?|W|Th|R|F|Sa|Su),?$/i;
 const WEEK_NUMBER = /^(?:week|wk\.?|module|session|class|lecture)?\s*#?\d{1,2}\b(?!\s*[/–-]\s*\d)/i;
 
 /** A table cell can wrap onto several lines. Put each table row back on one. */
@@ -78,13 +83,16 @@ function joinWrapped(lines: Line[]): Line[] {
     return at("date").length ? at("date") : at("day").length ? [...at("week"), ...at("day")] : at("week").length ? at("week") : cells.slice(0, 1);
   };
   /** Does this line start a new row? It does if it has a date, or else a week number. */
-  const starts = (line: Line, before: Line | undefined, numbered: boolean) => {
+  const starts = (line: Line, before: Line | undefined, numbered: boolean, dayFirst: boolean) => {
     const key = keys(line), has = (role: Column["role"]) => line.roles!.some((c) => c.role === role);
     if (before && keys(before).some((k, i) => key[i] && /(?:[-–,&]|\b(?:to|and))$/.test(k))) return false; // "1/11 –" goes on
-    if (has("date")) return key.some((k) => FULL_DATE.test(k));
-    if (has("day")) return key.some((k) => FULL_DATE.test(k)) || (has("week") && !!key[0]);
+    if (has("date")) return key.some((k, i) => (JUST_WEEKDAY.test(k) ? dayFirst : FULL_DATE.test(k) && !(dayFirst && before && JUST_WEEKDAY.test(keys(before)[i] ?? "")))); // "Tue" over "1/12" is one date
+    if (has("day")) return key.some((k) => FULL_DATE.test(k)) || (has("week") && !!key[0]) || key.filter((k) => /^\d{1,2}(?!\S)/.test(k)).length > 1;
     return numbered ? WEEK_NUMBER.test(key[0]) : !!key[0];
   };
+  /** In each table, does the date column start with a weekday on a line of its own? */
+  const dayFirst = new Map<Column[], boolean>();
+  for (const l of lines) if (l.roles && !dayFirst.has(l.roles)) { const key = keys(l).find(Boolean); if (key) dayFirst.set(l.roles, JUST_WEEKDAY.test(key)); }
   for (let i = 0; i < lines.length;) {
     let end = i + 1;
     while (end < lines.length && !lines[end].gapBefore && lines[end].roles === lines[i].roles) end++;
@@ -92,7 +100,7 @@ function joinWrapped(lines: Line[]): Line[] {
     i = end;
     if (!chunk[0].roles) { out.push(...chunk); continue; }
     const numbered = chunk.some((l) => WEEK_NUMBER.test(keys(l)[0]));
-    const isStart = chunk.map((l, n) => starts(l, chunk[n - 1], numbered));
+    const isStart = chunk.map((l, n) => starts(l, chunk[n - 1], numbered, dayFirst.get(l.roles!) ?? false));
     const single = chunk[0].gapBefore && isStart.filter(Boolean).length <= 1; // set apart by white space, so it's all one row
     let row: Line | null = null;
     for (const [n, line] of chunk.entries()) {

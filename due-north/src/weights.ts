@@ -6,7 +6,7 @@ const GRADED = /home\s?work|\bhw|assign|problem|quiz|exam|mid-?term|test|final|\
 const NOT_A_PART = /\blate\b|penalt|deduct|below|above|at least|minimum|curve|per day|each day|\blos(?:e|es|t)\b|reduc|\btotal\b|or (?:higher|better|more|less)|\bscore|passing/i;
 
 function tidy(text: string): string {
-  return text.replace(/\([^)]*\)?/g, " ").replace(/^.*[:.!?]\s+(?=\S)/, "").replace(/^(?:[\s•*–—,;:.\d)-]+|and\s+|the\s+|plus\s+)+/i, "")
+  return text.replace(/\([^)]*\)?/g, " ").replace(/^.*[:.!?]\s+(?=\S)/, "").replace(/^.*\b(?:made\s+up\s+of|consists?\s+of|based\s+on|comes?\s+from|determined\s+by|includes?)\s+/i, "").replace(/^(?:[\s•*–—,;:.\d)-]+|and\s+|the\s+|an?\s+|plus\s+|(?:two|three|four|five|six|seven|eight|nine|ten)\s+)+/i, "")
     .replace(/[\s:.=–—(@,;-]+$/, "").replace(/\s+(?:is|are|will be)?\s*(?:worth|count(?:s|ing)?(?: for)?|makes? up)$/i, "").replace(/\s+/g, " ").trim();
 }
 
