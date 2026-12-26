@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { clashOf, dueOf } from "../src/match.js";
-import { applyLines, classFor, fromBrightspace, fromReading, looksLikeEmail, reviewLines, type Line } from "../src/review.js";
+import { applyLines, classFor, classInFile, fromBrightspace, fromReading, looksLikeEmail, reviewLines, type Line } from "../src/review.js";
 import { addCourse, emptyState, removeTask, type State } from "../src/state.js";
 import type { Reading } from "../src/readText.js";
 
@@ -95,4 +95,15 @@ test("tells a pasted email from a pasted syllabus", () => {
   assert.equal(looksLikeEmail("HW 3 moved to Friday"), true);
   assert.equal(looksLikeEmail("ME 3310 Thermodynamics\nSpring 2027\nOffice hours: Monday 2-3\nGrading: Homework 20%, Exams 80%\nSchedule\nJan 20 HW 1 due\nJan 27 HW 2 due\nFeb 3 HW 3 due\nFeb 10 Midterm 1"), false);
   assert.equal(looksLikeEmail(`Dear students, welcome to the course.\n${"Week 1 reading and homework due on Friday.\n".repeat(120)}`), false);
+});
+
+test("a class named in the file: one they have, one they left out, one from an earlier term, or a new one", () => {
+  const { state, id } = base(), named = (course: string, ...days: string[]) => days.map((d) => event("HW", d, { course }));
+  const items = [...named("ME 3310-01 Thermodynamics Spring 2027", "2027-01-20"), ...named("ME 3310-02 Thermodynamics", "2027-01-20"), ...named("Library Orientation", "2027-01-20"), ...named("PHYS 101 Physics Fall 2026", "2026-10-02", "2026-12-04"), ...named("ME 3450 Dynamics", "2027-01-08", "2027-01-20")];
+  const pick = (label: string) => classInFile(label, items, { ...state, ignored: ["Library Orientation"] }, NOW);
+  assert.equal(pick("ME 3310-01 Thermodynamics Spring 2027"), id);
+  assert.equal(pick("ME 3310-02 Thermodynamics"), id);
+  assert.equal(pick("Library Orientation"), "skip");
+  assert.equal(pick("PHYS 101 Physics Fall 2026"), "skip");
+  assert.equal(pick("ME 3450 Dynamics"), "new");
 });

@@ -22,7 +22,8 @@ export function CheckSheet({ open, onClose }: { open: Open; onClose: () => void 
     change((s) => ({ ...s, courses: patch(s.courses, c.course.id, { checked: today }) }));
     if (isLast) { onClose(); show("All checked. See you next week."); } else setAt(at + 1);
   };
-  const line = (t: Task, note?: string | null) => <li key={t.id}><button class="title" onClick={() => open.task(t.id)}>{t.title}</button><span>{dueOf(t) ? sayWhen(dueOf(t)!, year) : "No due date yet"}</span>{note && <small>{note}</small>}</li>;
+  const when = (t: Task) => clashOf(t)?.map((d) => sayWhen(d.due, year)).join(" or ") ?? (dueOf(t) ? sayWhen(dueOf(t)!, year) : "No due date yet");
+  const line = (t: Task, note: string | null) => <li key={t.id}><button class="title" onClick={() => open.task(t.id)}>{t.title}</button><span>{when(t)}</span>{note && <small>{note}</small>}</li>;
   const block = (title: string, tasks: Task[], bad = false, note: (t: Task) => string | null = () => null) => tasks.length > 0 && <section class="group"><h3 class={bad ? "bad" : ""}>{title}</h3><ul class="short">{tasks.map((t) => line(t, note(t)))}</ul></section>;
   const wasMoved = (t: Task) => { const was = movedLately(t, today); return was ? `Was ${sayWhen(was, year)}` : null; };
   return (
@@ -32,7 +33,7 @@ export function CheckSheet({ open, onClose }: { open: Open; onClose: () => void 
       {at === 0 && <p class="notice"><span>{ago ? `Brightspace was last read ${ago}.` : "You haven't added your Brightspace calendar yet."} A fresh file catches anything that moved.</span> <button onClick={() => { onClose(); open.add(); }}>{ago ? "Read it again" : "Add it"}</button></p>}
       {c.quiet && <p class="notice bad"><span>Nothing is due in the next two weeks{c.next ? `. The next thing is ${c.next.title}, ${sayWhen(dueOf(c.next)!, year)}` : ", or at any point after that"}. Does that sound right? If not, look at the syllabus or your last few emails from this class.</span></p>}
       {block("Late", c.late, true)}
-      {block("Two different dates", c.clashes, true, (t) => clashOf(t)!.map((d) => sayWhen(d.due, year)).join(" or "))}
+      {block("Two different dates", c.clashes, true)}
       {block("Next two weeks", c.soon.filter((t) => !c.clashes.includes(t)))}
       {block("Moved since your last check", c.moved, false, wasMoved)}
       {block("New since your last check", c.fresh.filter((t) => !c.moved.includes(t)))}

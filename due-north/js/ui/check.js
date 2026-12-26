@@ -24,9 +24,10 @@ export function CheckSheet({ open, onClose }) {
         else
             setAt(at + 1);
     };
+    const when = (t) => clashOf(t)?.map((d) => sayWhen(d.due, year)).join(" or ") ?? (dueOf(t) ? sayWhen(dueOf(t), year) : "No due date yet");
     const line = (t, note) => h("li", { key: t.id },
         h("button", { class: "title", onClick: () => open.task(t.id) }, t.title),
-        h("span", null, dueOf(t) ? sayWhen(dueOf(t), year) : "No due date yet"),
+        h("span", null, when(t)),
         note && h("small", null, note));
     const block = (title, tasks, bad = false, note = () => null) => tasks.length > 0 && h("section", { class: "group" },
         h("h3", { class: bad ? "bad" : "" }, title),
@@ -48,7 +49,7 @@ export function CheckSheet({ open, onClose }) {
                 c.next ? `. The next thing is ${c.next.title}, ${sayWhen(dueOf(c.next), year)}` : ", or at any point after that",
                 ". Does that sound right? If not, look at the syllabus or your last few emails from this class.")),
         block("Late", c.late, true),
-        block("Two different dates", c.clashes, true, (t) => clashOf(t).map((d) => sayWhen(d.due, year)).join(" or ")),
+        block("Two different dates", c.clashes, true),
         block("Next two weeks", c.soon.filter((t) => !c.clashes.includes(t))),
         block("Moved since your last check", c.moved, false, wasMoved),
         block("New since your last check", c.fresh.filter((t) => !c.moved.includes(t))),

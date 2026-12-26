@@ -59,7 +59,7 @@ export function useApp(): App {
 }
 
 // Another tab changed something.
-addEventListener("storage", (e) => { if (e.key === KEY) { state = load(); redraw(); } });
+addEventListener("storage", (e) => { if (e.key === KEY) { state = load(); if (toast?.undo) hush(); redraw(); } });
 // The app was left open overnight.
 const newDay = () => { if (todayIs() !== day) { day = todayIs(); redraw(); } };
 setInterval(newDay, 60_000);

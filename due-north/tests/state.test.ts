@@ -45,6 +45,12 @@ test("removing a class: its work goes too, or stays without a class", () => {
   assert.deepEqual(removeCourse(s, id, true).tasks.map((t) => [t.title, t.course]), [["HW 1", null], ["Pay rent", null]]);
 });
 
+test("a class removed with its work is left out of the next Brightspace import, but not if its work was kept", () => {
+  const { state, course } = addCourse(emptyState(NOW), "ME 3310 Thermodynamics", NOW, ["ME 3310-01 Thermodynamics Spring 2027"]);
+  assert.deepEqual(removeCourse(state, course.id, false).ignored, ["ME 3310-01 Thermodynamics Spring 2027"]);
+  assert.deepEqual(removeCourse(state, course.id, true).ignored, []);
+});
+
 test("a backup comes back exactly as it was", () => {
   const { state, id } = base();
   const s = withTasks(state, item("HW 1", "2027-01-20T23:59", { course: id }));

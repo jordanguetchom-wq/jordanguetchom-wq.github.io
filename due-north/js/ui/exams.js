@@ -83,18 +83,19 @@ function Planner({ task, onClose }) {
     });
     const [text, setText] = useState("");
     const set = (more) => setPlan({ ...plan, ...more }), setTopic = (id, more) => set({ topics: plan.topics.map((t) => (t.id === id ? { ...t, ...more } : t)) });
-    const add = () => {
-        const names = text.split(/\n|;/).map((n) => n.replace(/^[\s•*\-–\d.)]+(?=\S)/, "").trim()).filter(Boolean);
-        if (names.length)
-            set({ topics: [...plan.topics, ...names.map((name) => ({ id: newId(), name, grip: 2 }))] });
-        setText("");
+    const typed = () => text.split(/\n|;/).map((n) => n.replace(/^[\s•*\-–\d.)]+(?=\S)/, "").trim()).filter(Boolean).map((name) => ({ id: newId(), name, grip: 2 }));
+    const add = () => { set({ topics: [...plan.topics, ...typed()] }); setText(""); };
+    const save = () => {
+        const last = text.trim() ? build(state.tasks, state.plans, task, { ...plan, topics: [...plan.topics, ...typed()] }) : made; // topics still in the box count too
+        change((s) => ({ ...s, plans: [...s.plans.filter((p) => p.task !== task.id), last.plan] }), "Study plan saved");
+        onClose();
     };
     const made = useMemo(() => build(state.tasks, state.plans, task, plan), [plan]);
     const days = [...new Set(made.plan.sessions.map((x) => x.day))], total = made.plan.sessions.reduce((sum, x) => sum + x.minutes, 0);
     const missing = made.left.filter((l) => l.visit === 1), fewer = made.left.length - missing.length;
     return (h(Dialog, { title: `Study for ${task.title}`, wide: true, hold: true, onClose: onClose, foot: h(Fragment, null,
             state.plans.some((p) => p.task === task.id) && h("button", { class: "danger", onClick: () => { change((s) => ({ ...s, plans: s.plans.filter((p) => p.task !== task.id) }), "Study plan deleted"); onClose(); } }, "Delete the plan"),
-            h("button", { class: "strong", disabled: !plan.topics.length, onClick: () => { change((s) => ({ ...s, plans: [...s.plans.filter((p) => p.task !== task.id), made.plan] }), "Study plan saved"); onClose(); } }, "Save the plan")) },
+            h("button", { class: "strong", disabled: !plan.topics.length && !text.trim(), onClick: save }, "Save the plan")) },
         h("p", null,
             plural(daysBetween(today, exam), "day"),
             " until ",

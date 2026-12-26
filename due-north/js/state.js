@@ -48,7 +48,8 @@ export function removeCourse(s, id, keepWork) {
         for (const t of s.tasks)
             if (t.course === id)
                 next = removeTask(next, t.id);
-    return { ...next, courses: next.courses.filter((c) => c.id !== id), deleted: { ...next.deleted, [id]: Date.now() } };
+    const labels = keepWork ? [] : s.courses.find((c) => c.id === id)?.labels ?? [];
+    return { ...next, ignored: [...new Set([...next.ignored, ...labels])], courses: next.courses.filter((c) => c.id !== id), deleted: { ...next.deleted, [id]: Date.now() } };
 }
 const isObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 const list = (v, read) => (Array.isArray(v) ? v.filter(isObject).map(read).filter((x) => x !== null) : []);

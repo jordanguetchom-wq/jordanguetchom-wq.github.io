@@ -43,7 +43,7 @@ export function TaskSheet({ id, onClose }) {
             h("a", { class: "button", href: "#exams", onClick: onClose }, "Plan the studying")),
         h(Steps, { task: task, edit: edit }),
         h(Field, { label: "Notes" },
-            h("textarea", { rows: 3, value: task.note, onChange: (e) => edit({ note: e.currentTarget.value }) })),
+            h("textarea", { rows: 3, value: task.note, onInput: (e) => edit({ note: e.currentTarget.value }) })),
         named.length > 0 && (h("section", { class: "sources" },
             h("h3", null, "Where the date came from"),
             named.map((s, i) => (h("div", { key: i },

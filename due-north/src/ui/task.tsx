@@ -36,7 +36,7 @@ export function TaskSheet({ id, onClose }: { id: string; onClose: () => void }) 
       </div>
       {task.kind === "exam" && <p><a class="button" href="#exams" onClick={onClose}>Plan the studying</a></p>}
       <Steps task={task} edit={edit} />
-      <Field label="Notes"><textarea rows={3} value={task.note} onChange={(e) => edit({ note: e.currentTarget.value })} /></Field>
+      <Field label="Notes"><textarea rows={3} value={task.note} onInput={(e) => edit({ note: e.currentTarget.value })} /></Field>
       {named.length > 0 && (
         <section class="sources"><h3>Where the date came from</h3>
           {named.map((s, i) => (

@@ -57,7 +57,7 @@ export function readCalendar(text) {
             if (start)
                 events.push({
                     uid: p.UID?.value ?? "", title: unescape(p.SUMMARY?.value ?? "").replace(/\s+/g, " "), start,
-                    place: unescape(p.LOCATION?.value ?? ""), description: unescape(p.DESCRIPTION?.value ?? ""),
+                    place: unescape(p.LOCATION?.value ?? ""), description: unescape(p.DESCRIPTION?.value ?? ""), link: p.URL?.value ?? "",
                     repeats: "RRULE" in p, cancelled: /^cancelled$/i.test(p.STATUS?.value ?? ""), calendar,
                 });
             props = null;

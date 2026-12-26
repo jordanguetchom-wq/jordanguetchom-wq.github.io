@@ -41,6 +41,18 @@ export function fromReading(reading: Reading, course: string | null, from: From,
   }));
 }
 
+/** Everything in this class was due before this term, so it's probably an old one. */
+export const isOldClass = (label: string, items: BrightspaceItem[], state: State, today: Day): boolean =>
+  items.every((i) => i.course !== label || (listDay(i.due) < state.term.start && listDay(i.due) < today));
+
+/** Where a class named in a calendar file goes: the id of one on the list, "new", or "skip" to leave it out. */
+export function classInFile(label: string, items: BrightspaceItem[], state: State, today: Day): string {
+  const known = state.courses.find((c) => c.labels.includes(label));
+  if (known) return known.id;
+  if (state.ignored.includes(label)) return "skip";
+  return findCourse(label, state.courses)?.course.id ?? (isOldClass(label, items, state, today) ? "skip" : "new");
+}
+
 /** Compare what was found with what's on the list. Nothing is changed yet. */
 export function reviewLines(state: State, candidates: Candidate[], today: Day, isBrightspace = false): Line[] {
   const isPast = (i: Incoming) => i.due !== null && listDay(i.due) < today;

@@ -4,9 +4,9 @@ import { readBrightspace } from "../brightspace.js";
 import { sayDay, sayWhen } from "../days.js";
 import { fileText } from "../files.js";
 import { newId } from "../match.js";
-import { findCourse, readQuick } from "../quickAdd.js";
+import { readQuick } from "../quickAdd.js";
 import { readText } from "../readText.js";
-import { applyLines, classFor, fromBrightspace, fromReading, looksLikeEmail, reviewLines } from "../review.js";
+import { applyLines, classFor, classInFile, fromBrightspace, fromReading, isOldClass, looksLikeEmail, reviewLines } from "../review.js";
 import { addCourse, emptyState } from "../state.js";
 import { kindOf } from "../things.js";
 import { Choice, ClassSelect, ClassTag, Dialog, Field, FROM, WhenInput, plural } from "./parts.js";
@@ -40,8 +40,13 @@ export function AddSheet({ files, onClose }) {
         void read(queue);
     else
         onClose(); };
-    useEffect(() => { if (files.length)
-        void read(files); }, []);
+    // Files can be dropped in at any point. If something is being looked over, they wait their turn.
+    useEffect(() => { if (files.length) {
+        if (found || busy)
+            setQueue([...queue, ...files]);
+        else
+            void read([...files, ...queue]);
+    } }, [files]);
     if (found)
         return (h(Review, { key: found.where ?? "pasted", found: found, more: queue.length, onDone: next, leaving: leaving, onStay: () => setLeaving(false), onClose: () => (leaving ? onClose() : setLeaving(true)), onBack: () => { setFound(null); setLeaving(false); } }));
     return (h(Dialog, { title: "Import", wide: true, onClose: onClose }, busy ? h("p", { class: "busy", role: "status" },
@@ -84,7 +89,7 @@ function Review({ found, more, onDone, onClose, onBack, leaving, onStay }) {
     const [guess] = useState(() => (isCalendar ? {} : classFor(found.text, base.courses)));
     const [name, setName] = useState(guess.name ?? "");
     // For each class named in the file: a class id, "new", "skip", "" for no class, or "ask" when it can't tell.
-    const [picks, setPicks] = useState(() => Object.fromEntries(labels.map((l) => [l, isCalendar ? (l ? base.courses.find((c) => c.labels.includes(l))?.id ?? findCourse(l, base.courses)?.course.id ?? "new" : "") : guess.id ?? (guess.name || !base.courses.length ? "new" : "ask")])));
+    const [picks, setPicks] = useState(() => Object.fromEntries(labels.map((l) => [l, isCalendar ? (l ? classInFile(l, found.items, base, today) : "") : guess.id ?? (guess.name || !base.courses.length ? "new" : "ask")])));
     const asking = picks[""] === "ask", madeIds = useRef({});
     const [ticks, setTicks] = useState({}), [edits, setEdits] = useState({});
     const [extra, setExtra] = useState([]), [editing, setEditing] = useState(null), [asides, setAsides] = useState(false);
@@ -135,7 +140,9 @@ function Review({ found, more, onDone, onClose, onBack, leaving, onStay }) {
                 return news.length || grades !== c.grades ? { ...c, labels: [...c.labels, ...news], grades, updated: Date.now() } : c;
             });
             s = applyLines(s, picked, today).state;
-            return isCalendar ? { ...s, lastBrightspace: today } : s;
+            if (!isCalendar)
+                return s;
+            return { ...s, lastBrightspace: today, ignored: [...s.ignored.filter((x) => !labels.includes(x)), ...labels.filter((l) => l && picks[l] === "skip")] };
         }, say);
         onDone();
     };
@@ -161,8 +168,8 @@ function Review({ found, more, onDone, onClose, onBack, leaving, onStay }) {
                     label,
                     more > 0 && `, then read the next ${more === 1 ? "file" : `of ${more}`}`)) },
         app.state.sample && h("p", { class: "notice" },
-            h("span", null, "Adding this clears the made-up semester.")),
-        isCalendar ? h(ClassPicker, { labels: labels, picks: picks, state: base, found: found.items, onPick: (l, v) => setPicks({ ...picks, [l]: v }) }) : (h("div", { class: "grid" },
+            h("span", null, "Adding this clears the made-up semester, and anything you put in it.")),
+        isCalendar ? h(ClassPicker, { labels: labels, picks: picks, state: base, today: today, found: found.items, onPick: (l, v) => setPicks({ ...picks, [l]: v }) }) : (h("div", { class: "grid" },
             h(Field, { label: "Class" },
                 h(ClassSelect, { courses: base.courses, value: picks[""], more: [["new", "New class"], ...(asking ? [["ask", "Pick one"]] : [])], onPick: (v) => setPicks({ "": v }) })),
             picks[""] === "new" && h(Field, { label: "Its name" },
@@ -171,14 +178,15 @@ function Review({ found, more, onDone, onClose, onBack, leaving, onStay }) {
                 h("span", null, "This is"),
                 h(Choice, { label: "This is", value: kind, options: [["syllabus", "A syllabus"], ["email", "An email"]], onPick: (k) => { setKind(k); setTicks({}); setEdits({}); setExtra([]); } })),
             (kind === "syllabus") && h(Field, { label: "Dates are in" },
-                h("select", { value: inYear ?? "", onChange: (e) => { setInYear(e.currentTarget.value ? +e.currentTarget.value : undefined); setSaidYear(true); setTicks({}); setEdits({}); } },
+                h("select", { value: inYear ?? "", onChange: (e) => { setInYear(e.currentTarget.value ? +e.currentTarget.value : undefined); setSaidYear(true); setTicks({}); setEdits({}); setExtra([]); } },
                     h("option", { value: "" }, "Work it out"),
                     [-2, -1, 0, 1].map((n) => +base.term.start.slice(0, 4) + n).map((y) => h("option", { key: y, value: y }, y)))))),
         asking && h("p", { class: "notice bad" },
             h("span", null, "Which class is this from? Pick it above, so it changes the right one.")),
         reading?.warning && !saidYear && h("p", { class: "notice bad" },
             h("span", null, reading.warning)),
-        !lines.length && h("p", { class: "empty" },
+        !lines.length && isCalendar && h("p", { class: "empty" }, found.items.length ? "Every class in this file is set to Leave out." : "Nothing in this file has a deadline yet."),
+        !lines.length && !isCalendar && h("p", { class: "empty" },
             "No deadlines found in this. ",
             unused.length ? "It did see some dates, listed below." : "If it has some, try pasting just the schedule."),
         isCalendar && found.opensOnly > 0 && h("p", { class: "grey" },
@@ -237,14 +245,19 @@ function Review({ found, more, onDone, onClose, onBack, leaving, onStay }) {
                 " it skipped, like class days and days off"),
             asides && showUnused(unused.filter((u) => u.aside)))));
 }
-function ClassPicker({ labels, picks, state, found, onPick }) {
+function ClassPicker({ labels, picks, state, today, found, onPick }) {
+    const isNumber = (l) => /^Class \d+$/.test(l), mine = (l) => found.filter((i) => (i.course ?? "") === l);
+    const about = (l) => `${plural(mine(l).length, "item")}${l && isOldClass(l, found, state, today) ? ", all from before this term" : isNumber(l) ? `, like ${mine(l).slice(0, 3).map((i) => i.title).join(", ")}` : ""}`;
+    if (!labels.length)
+        return null;
     return (h("section", { class: "group" },
         h("h3", null, "Classes in this file"),
+        labels.some(isNumber) && h("p", { class: "grey" }, "This file has numbers in place of class names. You can rename them afterwards on the Classes screen, and it'll remember."),
         h("ul", { class: "mapping" }, labels.map((l) => (h("li", { key: l },
             h("span", null,
                 l || "No class given",
                 " ",
-                h("small", null, plural(found.filter((i) => (i.course ?? "") === l).length, "item"))),
+                h("small", null, about(l))),
             h(ClassSelect, { label: `Class for ${l || "items with no class"}`, courses: state.courses, value: picks[l], none: l ? null : "No class", more: [...(l ? [["new", "Add as a new class"]] : []), ["skip", "Leave out"]], onPick: (v) => onPick(l, v) })))))));
 }
 function LineView({ line, year, course, classes, edit, isOpen, onTick, onEdit, onOpen }) {

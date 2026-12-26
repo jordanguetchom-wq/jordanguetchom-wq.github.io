@@ -14,7 +14,7 @@ export interface State {
   courses: Course[];
   tasks: Task[];
   plans: Plan[];
-  /** Brightspace ids of things the person deleted, so the next import leaves them out. */
+  /** Brightspace ids of things the person deleted, and names of classes they left out, so the next import skips them. */
   ignored: string[];
   /** Ids of deleted things and when, so merging an old backup doesn't bring them back. */
   deleted: Record<string, number>;
@@ -67,7 +67,8 @@ export function removeCourse(s: State, id: string, keepWork: boolean): State {
   let next = s;
   if (keepWork) next = { ...s, tasks: s.tasks.map((t) => (t.course === id ? { ...t, course: null, updated: Date.now() } : t)) };
   else for (const t of s.tasks) if (t.course === id) next = removeTask(next, t.id);
-  return { ...next, courses: next.courses.filter((c) => c.id !== id), deleted: { ...next.deleted, [id]: Date.now() } };
+  const labels = keepWork ? [] : s.courses.find((c) => c.id === id)?.labels ?? [];
+  return { ...next, ignored: [...new Set([...next.ignored, ...labels])], courses: next.courses.filter((c) => c.id !== id), deleted: { ...next.deleted, [id]: Date.now() } };
 }
 
 // ---------- reading saved data ----------

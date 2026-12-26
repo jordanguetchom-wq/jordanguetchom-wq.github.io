@@ -26,12 +26,17 @@ const markOf = (title: string): Mark => {
   return !word ? null : word.startsWith("due") ? "due" : /end|until|close/.test(word) ? "closes" : "opens";
 };
 
+/** Every class has a number, and links back to Brightspace contain it: ".../d2l/le/calendar/6606/event/..." */
+const classNumber = (e: CalendarEvent): string | null => {
+  const links = `${e.link} ${e.description}`;
+  return (/[?&]ou=(\d+)/.exec(links) ?? /\/d2l\/(?:home|le\/[\w-]+)\/(\d+)/.exec(links))?.[1] ?? null;
+};
+
 export function readBrightspace(text: string): { items: BrightspaceItem[]; opensOnly: number } {
   const events = readCalendar(text).filter((e) => !e.cancelled && !e.repeats && e.title);
   if (!events.length) throw new Error("That calendar file is empty. In Brightspace, try choosing All Calendars before you download it.");
 
-  const groups = new Map<string, { title: string; course: string | null; due: CalendarEvent[]; closes: CalendarEvent[]; opens: CalendarEvent[]; plain: CalendarEvent[] }>();
-  for (const e of events) {
+  const read = events.map((e) => {
     const mark = markOf(e.title);
     let title = e.title.replace(MARK, "").trim();
     const bracket = /^\[([^\]]+)\]\s*|\s*\[([^\]]+)\]$/.exec(title);
@@ -39,7 +44,16 @@ export function readBrightspace(text: string): { items: BrightspaceItem[]; opens
     if (inBrackets) title = title.replace(bracket![0], "").trim();
     // On a deadline the "location" is the class. On an ordinary event it can be a room.
     const place = e.place && (mark || courseCode(e.place)) ? e.place : null;
-    const course = place ?? (inBrackets && courseCode(inBrackets) ? inBrackets : null) ?? (courseCode(e.calendar) ? e.calendar : null);
+    const named = place ?? (inBrackets && courseCode(inBrackets) ? inBrackets : null) ?? (courseCode(e.calendar) ? e.calendar : null);
+    return { e, mark, title, named, number: classNumber(e) };
+  });
+  // The name that goes with each class number, for events that don't give one. Deadlines have the last word.
+  const names = new Map<string, string>();
+  for (const r of [...read].sort((a, b) => Number(!!a.mark) - Number(!!b.mark))) if (r.number && r.named) names.set(r.number, r.named);
+
+  const groups = new Map<string, { title: string; course: string | null; due: CalendarEvent[]; closes: CalendarEvent[]; opens: CalendarEvent[]; plain: CalendarEvent[] }>();
+  for (const { e, mark, title, named, number } of read) {
+    const course = (mark && named) || (number && names.get(number)) || named || (number && `Class ${number}`) || null;
     const key = `${course}|${title.toLowerCase()}`;
     const g = groups.get(key) ?? { title, course, due: [], closes: [], opens: [], plain: [] };
     groups.set(key, g);

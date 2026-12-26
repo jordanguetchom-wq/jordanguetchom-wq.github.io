@@ -2,12 +2,12 @@
 
 import { h, Fragment, useEffect, useMemo, useRef, useState } from "../../vendor/preact.js";
 import { readBrightspace, type BrightspaceItem } from "../brightspace.js";
-import { sayDay, sayWhen, type When } from "../days.js";
+import { sayDay, sayWhen, type Day, type When } from "../days.js";
 import { fileText } from "../files.js";
 import { newId } from "../match.js";
-import { findCourse, readQuick } from "../quickAdd.js";
+import { readQuick } from "../quickAdd.js";
 import { readText, type Unused } from "../readText.js";
-import { applyLines, classFor, fromBrightspace, fromReading, looksLikeEmail, reviewLines, type Candidate, type Group, type Line } from "../review.js";
+import { applyLines, classFor, classInFile, fromBrightspace, fromReading, isOldClass, looksLikeEmail, reviewLines, type Candidate, type Group, type Line } from "../review.js";
 import { addCourse, emptyState, type State } from "../state.js";
 import { kindOf } from "../things.js";
 import type { Course } from "../types.js";
@@ -35,7 +35,8 @@ export function AddSheet({ files, onClose }: { files: File[]; onClose: () => voi
   };
   const paste = () => { try { setProblem(""); setFound(open(text)); } catch (e) { setProblem((e as Error).message); } };
   const next = () => { if (queue.length) void read(queue); else onClose(); };
-  useEffect(() => { if (files.length) void read(files); }, []);
+  // Files can be dropped in at any point. If something is being looked over, they wait their turn.
+  useEffect(() => { if (files.length) { if (found || busy) setQueue([...queue, ...files]); else void read([...files, ...queue]); } }, [files]);
 
   if (found) return (
     <Review key={found.where ?? "pasted"} found={found} more={queue.length} onDone={next} leaving={leaving} onStay={() => setLeaving(false)}
@@ -80,7 +81,7 @@ function Review({ found, more, onDone, onClose, onBack, leaving, onStay }: { fou
   const [guess] = useState(() => (isCalendar ? {} : classFor(found.text, base.courses)));
   const [name, setName] = useState(guess.name ?? "");
   // For each class named in the file: a class id, "new", "skip", "" for no class, or "ask" when it can't tell.
-  const [picks, setPicks] = useState<Record<string, string>>(() => Object.fromEntries(labels.map((l) => [l, isCalendar ? (l ? base.courses.find((c) => c.labels.includes(l))?.id ?? findCourse(l, base.courses)?.course.id ?? "new" : "") : guess.id ?? (guess.name || !base.courses.length ? "new" : "ask")])));
+  const [picks, setPicks] = useState<Record<string, string>>(() => Object.fromEntries(labels.map((l) => [l, isCalendar ? (l ? classInFile(l, found.items, base, today) : "") : guess.id ?? (guess.name || !base.courses.length ? "new" : "ask")])));
   const asking = picks[""] === "ask", madeIds = useRef<Record<string, string>>({});
   const [ticks, setTicks] = useState<Record<string, Partial<Pick<Line, "on" | "answer">>>>({}), [edits, setEdits] = useState<Record<string, Edit>>({});
   const [extra, setExtra] = useState<{ from: Unused; made: Candidate }[]>([]), [editing, setEditing] = useState<string | null>(null), [asides, setAsides] = useState(false);
@@ -131,7 +132,8 @@ function Review({ found, more, onDone, onClose, onBack, leaving, onStay }: { fou
         return news.length || grades !== c.grades ? { ...c, labels: [...c.labels, ...news], grades, updated: Date.now() } : c;
       });
       s = applyLines(s, picked, today).state;
-      return isCalendar ? { ...s, lastBrightspace: today } : s;
+      if (!isCalendar) return s;
+      return { ...s, lastBrightspace: today, ignored: [...s.ignored.filter((x) => !labels.includes(x)), ...labels.filter((l) => l && picks[l] === "skip")] };
     }, say);
     onDone();
   };
@@ -149,18 +151,19 @@ function Review({ found, more, onDone, onClose, onBack, leaving, onStay }: { fou
     <Dialog title={found.where ?? `Pasted ${kind}`} wide hold onClose={onClose} foot={leaving
       ? <><span>Leave without adding these?</span><button onClick={onStay}>Stay</button><button class="danger" onClick={onClose}>Leave</button></>
       : <><button onClick={onBack}>Back</button><button class="strong" disabled={asking} onClick={confirm}>{label}{more > 0 && `, then read the next ${more === 1 ? "file" : `of ${more}`}`}</button></>}>
-      {app.state.sample && <p class="notice"><span>Adding this clears the made-up semester.</span></p>}
-      {isCalendar ? <ClassPicker labels={labels} picks={picks} state={base} found={found.items} onPick={(l, v) => setPicks({ ...picks, [l]: v })} /> : (
+      {app.state.sample && <p class="notice"><span>Adding this clears the made-up semester, and anything you put in it.</span></p>}
+      {isCalendar ? <ClassPicker labels={labels} picks={picks} state={base} today={today} found={found.items} onPick={(l, v) => setPicks({ ...picks, [l]: v })} /> : (
         <div class="grid">
           <Field label="Class"><ClassSelect courses={base.courses} value={picks[""]} more={[["new", "New class"], ...(asking ? [["ask", "Pick one"] as [string, string]] : [])]} onPick={(v) => setPicks({ "": v })} /></Field>
           {picks[""] === "new" && <Field label="Its name"><input type="text" value={name} placeholder="ME 310 Thermodynamics" onChange={(e) => setName(e.currentTarget.value)} /></Field>}
           <div class="field"><span>This is</span><Choice label="This is" value={kind} options={[["syllabus", "A syllabus"], ["email", "An email"]] as const} onPick={(k) => { setKind(k); setTicks({}); setEdits({}); setExtra([]); }} /></div>
-          {(kind === "syllabus") && <Field label="Dates are in"><select value={inYear ?? ""} onChange={(e) => { setInYear(e.currentTarget.value ? +e.currentTarget.value : undefined); setSaidYear(true); setTicks({}); setEdits({}); }}><option value="">Work it out</option>{[-2, -1, 0, 1].map((n) => +base.term.start.slice(0, 4) + n).map((y) => <option key={y} value={y}>{y}</option>)}</select></Field>}
+          {(kind === "syllabus") && <Field label="Dates are in"><select value={inYear ?? ""} onChange={(e) => { setInYear(e.currentTarget.value ? +e.currentTarget.value : undefined); setSaidYear(true); setTicks({}); setEdits({}); setExtra([]); }}><option value="">Work it out</option>{[-2, -1, 0, 1].map((n) => +base.term.start.slice(0, 4) + n).map((y) => <option key={y} value={y}>{y}</option>)}</select></Field>}
         </div>
       )}
       {asking && <p class="notice bad"><span>Which class is this from? Pick it above, so it changes the right one.</span></p>}
       {reading?.warning && !saidYear && <p class="notice bad"><span>{reading.warning}</span></p>}
-      {!lines.length && <p class="empty">No deadlines found in this. {unused.length ? "It did see some dates, listed below." : "If it has some, try pasting just the schedule."}</p>}
+      {!lines.length && isCalendar && <p class="empty">{found.items.length ? "Every class in this file is set to Leave out." : "Nothing in this file has a deadline yet."}</p>}
+      {!lines.length && !isCalendar && <p class="empty">No deadlines found in this. {unused.length ? "It did see some dates, listed below." : "If it has some, try pasting just the schedule."}</p>}
       {isCalendar && found.opensOnly > 0 && <p class="grey">Left out {plural(found.opensOnly, "thing")} that only {found.opensOnly === 1 ? "says when it opens" : "say when they open"}.</p>}
 
       {(Object.keys(GROUPS) as Group[]).map((g) => {
@@ -184,11 +187,15 @@ function Review({ found, more, onDone, onClose, onBack, leaving, onStay }: { fou
   );
 }
 
-function ClassPicker({ labels, picks, state, found, onPick }: { labels: string[]; picks: Record<string, string>; state: State; found: BrightspaceItem[]; onPick: (label: string, v: string) => void }) {
+function ClassPicker({ labels, picks, state, today, found, onPick }: { labels: string[]; picks: Record<string, string>; state: State; today: Day; found: BrightspaceItem[]; onPick: (label: string, v: string) => void }) {
+  const isNumber = (l: string) => /^Class \d+$/.test(l), mine = (l: string) => found.filter((i) => (i.course ?? "") === l);
+  const about = (l: string) => `${plural(mine(l).length, "item")}${l && isOldClass(l, found, state, today) ? ", all from before this term" : isNumber(l) ? `, like ${mine(l).slice(0, 3).map((i) => i.title).join(", ")}` : ""}`;
+  if (!labels.length) return null;
   return (
     <section class="group"><h3>Classes in this file</h3>
+      {labels.some(isNumber) && <p class="grey">This file has numbers in place of class names. You can rename them afterwards on the Classes screen, and it'll remember.</p>}
       <ul class="mapping">{labels.map((l) => (
-        <li key={l}><span>{l || "No class given"} <small>{plural(found.filter((i) => (i.course ?? "") === l).length, "item")}</small></span>
+        <li key={l}><span>{l || "No class given"} <small>{about(l)}</small></span>
           <ClassSelect label={`Class for ${l || "items with no class"}`} courses={state.courses} value={picks[l]} none={l ? null : "No class"} more={[...(l ? [["new", "Add as a new class"] as [string, string]] : []), ["skip", "Leave out"]]} onPick={(v) => onPick(l, v)} /></li>))}
       </ul>
     </section>

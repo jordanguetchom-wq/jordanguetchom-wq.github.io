@@ -71,7 +71,7 @@ input:disabled { opacity: 0.45; }
 .pair > button { flex: none; }
 .pair > input[type="time"] { flex: 0 0 132px; }
 .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.choice { display: flex; flex-wrap: wrap; }
+.choice { display: flex; flex-wrap: wrap; padding-right: 2px; }
 .choice button { flex: 1 0 auto; margin-right: -2px; padding: 8px 12px; font-weight: 550; }
 .choice.days { flex-wrap: nowrap; }
 .choice.days button { flex: 1 1 0; padding: 8px 0; }
@@ -263,15 +263,17 @@ main .group { padding-top: 12px; border-top: 4px solid var(--ink); }
 main .group > p { max-width: 62ch; }
 .group > h3 .link { font: 500 14px Archivo, sans-serif; letter-spacing: 0; }
 .group > h3 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
-.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
-.swatches button { width: 44px; min-height: 44px; padding: 0; border-color: transparent; background: var(--c); background-clip: content-box; padding: 4px; }
+.swatches { display: grid; grid-template-columns: repeat(8, minmax(0, 44px)); gap: 6px; }
+.swatches button { width: 100%; min-height: 0; aspect-ratio: 1; padding: 0; border-color: transparent; background: var(--c); background-clip: content-box; padding: 4px; }
 .swatches [aria-checked="true"] { border-color: var(--ink); }
 
 /* ---------- dialogs ---------- */
 
 dialog { width: 100%; max-width: none; height: 100%; max-height: none; padding: 0; border: 0; background: var(--paper); color: var(--ink); }
 dialog::backdrop { background: rgb(0 0 0 / 0.55); }
-.sheet { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
+.sheet { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; height: 100%; }
+.sheet > .toast { position: static; }
+.sheet > .toast p { margin: 0 12px 10px; }
 .sheet > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(8px + env(safe-area-inset-top)) 8px 8px 16px; border-bottom: 1px solid var(--line); }
 .sheet > header h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet > .body { display: grid; gap: 22px; align-content: start; padding: 18px 16px 28px; overflow-y: auto; overscroll-behavior: contain; }
@@ -311,7 +313,7 @@ details > .grey { margin-top: 10px; }
 .unused button { grid-column: 2; grid-row: 1 / 3; }
 .weights { display: flex; flex-wrap: wrap; gap: 4px 20px; }
 .short li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.short .title { flex: 1 1 200px; font-size: 16px; }
+.short .title { flex: 1 1 130px; font-size: 16px; }
 
 /* ---------- with a mouse (on a phone, hover styles stick after a tap) ---------- */
 

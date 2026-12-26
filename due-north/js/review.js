@@ -22,6 +22,17 @@ export function fromReading(reading, course, from, where) {
         items: (f.repeat?.length ? f.repeat : [f.due]).map((due) => ({ title: f.title, kind: f.kind, course, due, from, where, quote: f.quote || undefined })),
     }));
 }
+/** Everything in this class was due before this term, so it's probably an old one. */
+export const isOldClass = (label, items, state, today) => items.every((i) => i.course !== label || (listDay(i.due) < state.term.start && listDay(i.due) < today));
+/** Where a class named in a calendar file goes: the id of one on the list, "new", or "skip" to leave it out. */
+export function classInFile(label, items, state, today) {
+    const known = state.courses.find((c) => c.labels.includes(label));
+    if (known)
+        return known.id;
+    if (state.ignored.includes(label))
+        return "skip";
+    return findCourse(label, state.courses)?.course.id ?? (isOldClass(label, items, state, today) ? "skip" : "new");
+}
 /** Compare what was found with what's on the list. Nothing is changed yet. */
 export function reviewLines(state, candidates, today, isBrightspace = false) {
     const isPast = (i) => i.due !== null && listDay(i.due) < today;

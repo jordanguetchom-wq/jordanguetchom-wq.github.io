@@ -8,7 +8,8 @@ import { DueScreen } from "./due.js";
 import { ExamsScreen } from "./exams.js";
 import { GradesScreen } from "./grades.js";
 import { UpdateBar, watchForUpdates } from "./install.js";
-import { hush, useApp } from "./store.js";
+import { Message } from "./parts.js";
+import { useApp } from "./store.js";
 import { TaskSheet } from "./task.js";
 import { WeeksScreen } from "./weeks.js";
 
@@ -20,7 +21,7 @@ const fromAddress = (): ScreenName => { const name = location.hash.slice(1); ret
 export interface Open { task: (id: string) => void; add: (files?: File[]) => void; check: () => void }
 
 function App() {
-  const { toast, canSave, state } = useApp();
+  const { canSave, state } = useApp();
   const [screen, setScreen] = useState(fromAddress), [task, setTask] = useState<string | null>(null);
   const [adding, setAdding] = useState<File[] | null>(null), [checking, setChecking] = useState(false);
   const open: Open = { task: setTask, add: (files = []) => setAdding(files), check: () => setChecking(true) };
@@ -50,7 +51,7 @@ function App() {
       {task && <TaskSheet key={task} id={task} onClose={() => setTask(null)} />}
       {adding && <AddSheet files={adding} onClose={() => setAdding(null)} />}
       {checking && <CheckSheet open={open} onClose={() => setChecking(false)} />}
-      <div class="toast" role="status">{toast && <p><span>{toast.text}</span>{toast.undo && <button onClick={toast.undo}>Undo</button>}<button aria-label="Dismiss" onClick={hush}>×</button></p>}</div>
+      <Message />
     </>
   );
 }

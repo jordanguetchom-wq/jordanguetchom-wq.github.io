@@ -107,3 +107,15 @@ test("course names lose the section and term", () => {
   ];
   for (const [raw, name, short] of cases) assert.deepEqual(tidyCourseName(raw), { name, short }, raw);
 });
+
+test("a file that names no classes still tells them apart, by the class number in each link", () => {
+  const link = (n: number, how = "le/calendar/N/event/987/detailsview#987") => `DESCRIPTION:View event - https://learn.example.edu/d2l/${how.replace("N", String(n))}`;
+  const { items } = readBrightspace(file(
+    ["UID:a", "SUMMARY:Homework 1 - Due", link(6606), "DTSTART;VALUE=DATE:20270121"],
+    ["UID:b", "SUMMARY:Homework 1 - Due", link(7707, "lms/dropbox/user/folder_submit_files.d2l?db=111&ou=N"), "DTSTART;VALUE=DATE:20270122"],
+    ["UID:c", "SUMMARY:Lab 1 - Due", THERMO, link(8808), "DTSTART;VALUE=DATE:20270123"],
+    ["UID:d", "SUMMARY:Guest lecture", "LOCATION:Science Hall 204", link(8808), "DTSTART;VALUE=DATE:20270124"],
+  ));
+  assert.deepEqual(items.map((i) => i.course), ["Class 6606", "Class 7707", "ME 3310-01 Thermodynamics Spring 2027", "ME 3310-01 Thermodynamics Spring 2027"]);
+  assert.deepEqual(tidyCourseName("Class 6606"), { name: "Class 6606", short: "Class 6606" });
+});

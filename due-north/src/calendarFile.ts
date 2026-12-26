@@ -8,6 +8,7 @@ export interface CalendarEvent {
   start: When;
   place: string;
   description: string;
+  link: string;
   repeats: boolean;
   cancelled: boolean;
   /** The name of the calendar the event is in. */
@@ -62,7 +63,7 @@ export function readCalendar(text: string): CalendarEvent[] {
       const start = at && readTime(at.value, at.params);
       if (start) events.push({
         uid: p.UID?.value ?? "", title: unescape(p.SUMMARY?.value ?? "").replace(/\s+/g, " "), start,
-        place: unescape(p.LOCATION?.value ?? ""), description: unescape(p.DESCRIPTION?.value ?? ""),
+        place: unescape(p.LOCATION?.value ?? ""), description: unescape(p.DESCRIPTION?.value ?? ""), link: p.URL?.value ?? "",
         repeats: "RRULE" in p, cancelled: /^cancelled$/i.test(p.STATUS?.value ?? ""), calendar,
       });
       props = null;

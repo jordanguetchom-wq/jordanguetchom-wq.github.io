@@ -1,6 +1,7 @@
 // Small pieces used on several screens.
 import { h, Fragment, useEffect, useRef } from "../../vendor/preact.js";
 import { timeOf, dayOf, when } from "../days.js";
+import { hush, useApp } from "./store.js";
 export const FROM = { brightspace: "Brightspace", syllabus: "Syllabus", email: "Email", you: "Typed in" };
 export const KIND = { homework: "Homework", quiz: "Quiz", exam: "Exam", project: "Project or paper", lab: "Lab", reading: "Reading", other: "Something else" };
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -10,21 +11,32 @@ export function ClassTag({ course }) {
     return course ? h("span", { class: "class", style: colourOf(course) }, course.short) : null;
 }
 export function Dialog(p) {
-    const box = useRef(null);
+    const box = useRef(null), pressed = useRef(null);
     useEffect(() => {
-        const d = box.current;
-        if (!d.open)
-            d.showModal();
-        return () => d.close();
+        const d = box.current, show = () => { if (d.isConnected && !d.open)
+            d.showModal(); };
+        show();
+        // Pressing Back or Escape twice can make the browser close it without asking. If it's still needed, it comes back.
+        d.addEventListener("close", show);
+        return () => { d.removeEventListener("close", show); d.close(); };
     }, []);
-    return (h("dialog", { ref: box, class: p.wide ? "wide" : "", "aria-label": p.title, onCancel: (e) => { e.preventDefault(); p.onClose(); }, onClick: (e) => { if (e.target === box.current && !p.hold)
+    return (h("dialog", { ref: box, class: p.wide ? "wide" : "", "aria-label": p.title, onCancel: (e) => { e.preventDefault(); p.onClose(); }, onPointerDown: (e) => { pressed.current = e.target; }, onClick: (e) => { if (e.target === box.current && pressed.current === box.current && !p.hold)
             p.onClose(); } },
         h("div", { class: "sheet" },
             h("header", null,
                 h("h2", null, p.title),
                 h("button", { class: "quiet", onClick: p.onClose }, "Close")),
             h("div", { class: "body" }, p.children),
+            h(Message, null),
             p.foot && h("footer", null, p.foot))));
+}
+/** The last thing that happened, with an Undo button. An open window has its own, since it covers the page. */
+export function Message() {
+    const { toast } = useApp();
+    return h("div", { class: "toast", role: "status" }, toast && h("p", null,
+        h("span", null, toast.text),
+        toast.undo && h("button", { onClick: toast.undo }, "Undo"),
+        h("button", { "aria-label": "Dismiss", onClick: hush }, "\u00D7")));
 }
 export function Field({ label, hint, children }) {
     return h("label", { class: "field" },

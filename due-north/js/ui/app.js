@@ -7,13 +7,14 @@ import { DueScreen } from "./due.js";
 import { ExamsScreen } from "./exams.js";
 import { GradesScreen } from "./grades.js";
 import { UpdateBar, watchForUpdates } from "./install.js";
-import { hush, useApp } from "./store.js";
+import { Message } from "./parts.js";
+import { useApp } from "./store.js";
 import { TaskSheet } from "./task.js";
 import { WeeksScreen } from "./weeks.js";
 const SCREENS = { due: ["Due", DueScreen], weeks: ["Weeks", WeeksScreen], exams: ["Exams", ExamsScreen], grades: ["Grades", GradesScreen], classes: ["Classes", ClassesScreen] };
 const fromAddress = () => { const name = location.hash.slice(1); return name in SCREENS ? name : "due"; };
 function App() {
-    const { toast, canSave, state } = useApp();
+    const { canSave, state } = useApp();
     const [screen, setScreen] = useState(fromAddress), [task, setTask] = useState(null);
     const [adding, setAdding] = useState(null), [checking, setChecking] = useState(false);
     const open = { task: setTask, add: (files = []) => setAdding(files), check: () => setChecking(true) };
@@ -47,10 +48,7 @@ function App() {
         task && h(TaskSheet, { key: task, id: task, onClose: () => setTask(null) }),
         adding && h(AddSheet, { files: adding, onClose: () => setAdding(null) }),
         checking && h(CheckSheet, { open: open, onClose: () => setChecking(false) }),
-        h("div", { class: "toast", role: "status" }, toast && h("p", null,
-            h("span", null, toast.text),
-            toast.undo && h("button", { onClick: toast.undo }, "Undo"),
-            h("button", { "aria-label": "Dismiss", onClick: hush }, "\u00D7")))));
+        h(Message, null)));
 }
 const root = document.getElementById("app");
 root.textContent = "";

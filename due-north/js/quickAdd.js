@@ -6,7 +6,7 @@ const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** "ME 4431" out of "ME 4431-01 Spring 2027". */
 export function courseCode(name) {
     for (const m of name.matchAll(/\b([A-Za-z]{2,5})[\s-]?(\d{3,4}[A-Za-z]?)\b/g))
-        if (!/^(fall|spring|summer|winter|term|room|rm|hall|bldg|suite|lab|floor|week|unit|ch|page|pages|day)$/i.test(m[1]))
+        if (!/^(fall|spring|summer|winter|term|class|room|rm|hall|bldg|suite|lab|floor|week|unit|ch|page|pages|day)$/i.test(m[1]))
             return [m[1], m[2]];
     return null;
 }

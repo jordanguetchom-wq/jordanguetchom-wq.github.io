@@ -74,6 +74,8 @@ export function useApp() {
 // Another tab changed something.
 addEventListener("storage", (e) => { if (e.key === KEY) {
     state = load();
+    if (toast?.undo)
+        hush();
     redraw();
 } });
 // The app was left open overnight.

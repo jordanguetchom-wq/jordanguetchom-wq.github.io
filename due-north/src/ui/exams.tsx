@@ -68,10 +68,11 @@ function Planner({ task, onClose }: { task: Task; onClose: () => void }) {
   });
   const [text, setText] = useState("");
   const set = (more: Partial<Plan>) => setPlan({ ...plan, ...more }), setTopic = (id: string, more: Partial<Topic>) => set({ topics: plan.topics.map((t) => (t.id === id ? { ...t, ...more } : t)) });
-  const add = () => {
-    const names = text.split(/\n|;/).map((n) => n.replace(/^[\s•*\-–\d.)]+(?=\S)/, "").trim()).filter(Boolean);
-    if (names.length) set({ topics: [...plan.topics, ...names.map((name) => ({ id: newId(), name, grip: 2 as Grip }))] });
-    setText("");
+  const typed = (): Topic[] => text.split(/\n|;/).map((n) => n.replace(/^[\s•*\-–\d.)]+(?=\S)/, "").trim()).filter(Boolean).map((name) => ({ id: newId(), name, grip: 2 as Grip }));
+  const add = () => { set({ topics: [...plan.topics, ...typed()] }); setText(""); };
+  const save = () => {
+    const last = text.trim() ? build(state.tasks, state.plans, task, { ...plan, topics: [...plan.topics, ...typed()] }) : made; // topics still in the box count too
+    change((s) => ({ ...s, plans: [...s.plans.filter((p) => p.task !== task.id), last.plan] }), "Study plan saved"); onClose();
   };
   const made = useMemo(() => build(state.tasks, state.plans, task, plan), [plan]);
   const days = [...new Set(made.plan.sessions.map((x) => x.day))], total = made.plan.sessions.reduce((sum, x) => sum + x.minutes, 0);
@@ -79,7 +80,7 @@ function Planner({ task, onClose }: { task: Task; onClose: () => void }) {
   return (
     <Dialog title={`Study for ${task.title}`} wide hold onClose={onClose} foot={<>
       {state.plans.some((p) => p.task === task.id) && <button class="danger" onClick={() => { change((s) => ({ ...s, plans: s.plans.filter((p) => p.task !== task.id) }), "Study plan deleted"); onClose(); }}>Delete the plan</button>}
-      <button class="strong" disabled={!plan.topics.length} onClick={() => { change((s) => ({ ...s, plans: [...s.plans.filter((p) => p.task !== task.id), made.plan] }), "Study plan saved"); onClose(); }}>Save the plan</button></>}>
+      <button class="strong" disabled={!plan.topics.length && !text.trim()} onClick={save}>Save the plan</button></>}>
       <p>{plural(daysBetween(today, exam), "day")} until {sayWhen(dueOf(task)!, year)}.</p>
       <section class="group"><h3>What's on it?</h3>
         <form class="pair" onSubmit={(e) => { e.preventDefault(); add(); }}><textarea rows={plan.topics.length ? 1 : 3} aria-label="Topics" placeholder={plan.topics.length ? "Another topic" : "One topic per line"} value={text} onInput={(e) => setText(e.currentTarget.value)} /><button disabled={!text.trim()}>Add</button></form>

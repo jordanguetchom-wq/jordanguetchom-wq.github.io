@@ -3,6 +3,7 @@
 import { h, Fragment, useEffect, useRef, type ComponentChildren } from "../../vendor/preact.js";
 import { timeOf, dayOf, when, type Day, type When } from "../days.js";
 import type { Course, From, Kind, Task } from "../types.js";
+import { hush, useApp } from "./store.js";
 
 export const FROM: Record<From, string> = { brightspace: "Brightspace", syllabus: "Syllabus", email: "Email", you: "Typed in" };
 export const KIND: Record<Kind, string> = { homework: "Homework", quiz: "Quiz", exam: "Exam", project: "Project or paper", lab: "Lab", reading: "Reading", other: "Something else" };
@@ -15,21 +16,31 @@ export function ClassTag({ course }: { course: Course | undefined }) {
 }
 
 export function Dialog(p: { title: string; onClose: () => void; wide?: boolean; /** Clicking outside won't close it. */ hold?: boolean; foot?: ComponentChildren; children: ComponentChildren }) {
-  const box = useRef<HTMLDialogElement>(null);
+  const box = useRef<HTMLDialogElement>(null), pressed = useRef<EventTarget | null>(null);
   useEffect(() => {
-    const d = box.current!;
-    if (!d.open) d.showModal();
-    return () => d.close();
+    const d = box.current!, show = () => { if (d.isConnected && !d.open) d.showModal(); };
+    show();
+    // Pressing Back or Escape twice can make the browser close it without asking. If it's still needed, it comes back.
+    d.addEventListener("close", show);
+    return () => { d.removeEventListener("close", show); d.close(); };
   }, []);
   return (
-    <dialog ref={box} class={p.wide ? "wide" : ""} aria-label={p.title} onCancel={(e) => { e.preventDefault(); p.onClose(); }} onClick={(e) => { if (e.target === box.current && !p.hold) p.onClose(); }}>
+    <dialog ref={box} class={p.wide ? "wide" : ""} aria-label={p.title} onCancel={(e) => { e.preventDefault(); p.onClose(); }} 
+      onPointerDown={(e) => { pressed.current = e.target; }} onClick={(e) => { if (e.target === box.current && pressed.current === box.current && !p.hold) p.onClose(); }}>
       <div class="sheet">
         <header><h2>{p.title}</h2><button class="quiet" onClick={p.onClose}>Close</button></header>
         <div class="body">{p.children}</div>
+        <Message />
         {p.foot && <footer>{p.foot}</footer>}
       </div>
     </dialog>
   );
+}
+
+/** The last thing that happened, with an Undo button. An open window has its own, since it covers the page. */
+export function Message() {
+  const { toast } = useApp();
+  return <div class="toast" role="status">{toast && <p><span>{toast.text}</span>{toast.undo && <button onClick={toast.undo}>Undo</button>}<button aria-label="Dismiss" onClick={hush}>×</button></p>}</div>;
 }
 
 export function Field({ label, hint, children }: { label: string; hint?: ComponentChildren; children: ComponentChildren }) {

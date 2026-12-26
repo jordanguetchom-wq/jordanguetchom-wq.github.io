@@ -11,12 +11,16 @@ const markOf = (title) => {
     const word = MARK.exec(title)?.[1].toLowerCase();
     return !word ? null : word.startsWith("due") ? "due" : /end|until|close/.test(word) ? "closes" : "opens";
 };
+/** Every class has a number, and links back to Brightspace contain it: ".../d2l/le/calendar/6606/event/..." */
+const classNumber = (e) => {
+    const links = `${e.link} ${e.description}`;
+    return (/[?&]ou=(\d+)/.exec(links) ?? /\/d2l\/(?:home|le\/[\w-]+)\/(\d+)/.exec(links))?.[1] ?? null;
+};
 export function readBrightspace(text) {
     const events = readCalendar(text).filter((e) => !e.cancelled && !e.repeats && e.title);
     if (!events.length)
         throw new Error("That calendar file is empty. In Brightspace, try choosing All Calendars before you download it.");
-    const groups = new Map();
-    for (const e of events) {
+    const read = events.map((e) => {
         const mark = markOf(e.title);
         let title = e.title.replace(MARK, "").trim();
         const bracket = /^\[([^\]]+)\]\s*|\s*\[([^\]]+)\]$/.exec(title);
@@ -25,7 +29,17 @@ export function readBrightspace(text) {
             title = title.replace(bracket[0], "").trim();
         // On a deadline the "location" is the class. On an ordinary event it can be a room.
         const place = e.place && (mark || courseCode(e.place)) ? e.place : null;
-        const course = place ?? (inBrackets && courseCode(inBrackets) ? inBrackets : null) ?? (courseCode(e.calendar) ? e.calendar : null);
+        const named = place ?? (inBrackets && courseCode(inBrackets) ? inBrackets : null) ?? (courseCode(e.calendar) ? e.calendar : null);
+        return { e, mark, title, named, number: classNumber(e) };
+    });
+    // The name that goes with each class number, for events that don't give one. Deadlines have the last word.
+    const names = new Map();
+    for (const r of [...read].sort((a, b) => Number(!!a.mark) - Number(!!b.mark)))
+        if (r.number && r.named)
+            names.set(r.number, r.named);
+    const groups = new Map();
+    for (const { e, mark, title, named, number } of read) {
+        const course = (mark && named) || (number && names.get(number)) || named || (number && `Class ${number}`) || null;
         const key = `${course}|${title.toLowerCase()}`;
         const g = groups.get(key) ?? { title, course, due: [], closes: [], opens: [], plain: [] };
         groups.set(key, g);
