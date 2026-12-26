@@ -10,7 +10,18 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const mouse = matchMedia("(hover: hover) and (pointer: fine)");
 const inClaude = "claude" in window;
 $("home").hidden = !location.hostname.endsWith("github.io"); // the way back, when it runs on the portfolio
-const robot = new Robot(), stage = new Stage(canvas), tracker = new HandTracker(video), pilot = new HandPilot();
+function openStage() {
+    try {
+        return new Stage(canvas);
+    }
+    catch (e) {
+        // No 3D graphics here. Say so, rather than leave an empty page with buttons that do nothing.
+        $("status").textContent = "This browser can't draw 3D graphics, so the arm can't show up. Try another browser or device.";
+        document.body.classList.add("flat");
+        throw e;
+    }
+}
+const robot = new Robot(), stage = openStage(), tracker = new HandTracker(video), pilot = new HandPilot();
 let mode = "touch";
 /** A message that stays up until the next thing the person does. */
 let notice = "";
