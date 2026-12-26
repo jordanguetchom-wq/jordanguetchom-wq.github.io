@@ -1,0 +1,10 @@
+The files in this folder are part of Google MediaPipe and are used under the
+Apache License 2.0 (see LICENSE.txt).
+
+vision_wasm_internal.js, vision_wasm_internal.wasm
+  From the npm package @mediapipe/tasks-vision, version 0.10.21.
+
+hand_landmarker.json, hand_detector.txt, hand_landmarks_detector.txt
+  Google's MediaPipe hand landmarker model, hand_landmarker.task (float16), stored as base64
+  text because some hosts refuse container files. Put back together, it is the original file:
+  SHA-256 fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1

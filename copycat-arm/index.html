@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Copycat arm</title>
+<meta name="claude:search" content="A 3D robot arm that copies your hand. Turn on the camera, move your hand left or right to steer the arm, and close it to grab a block, or play by tapping and dragging. The goal is to stack all five blue blocks into a tower against the clock. White arm with small ears on a bright orange ground, with a panel that shows its joint angles. Hand tracking game, webcam robotics demo, inverse kinematics simulator.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="A 3D robot arm that copies your hand through the camera. Close your hand to grab a block and try to stack all five.">
+<meta name="theme-color" content="#ff6b35"><meta property="og:title" content="Copycat arm"><meta property="og:description" content="A 3D robot arm that copies your hand through the camera."><meta property="og:type" content="website"><meta property="og:url" content="https://jordanguetchom-wq.github.io/copycat-arm/"><meta property="og:image" content="https://jordanguetchom-wq.github.io/copycat-arm/cover.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff6b35'/%3E%3Cpath d='M6 12l2-7 5 5h6l5-5 2 7v12H6z' fill='%23fff4ec'/%3E%3Crect x='8.500' y='13' width='15' height='8' rx='2' fill='%231f1512'/%3E%3Crect x='11.500' y='15' width='2.500' height='4' rx='1.200' fill='%23fff'/%3E%3Crect x='18' y='15' width='2.500' height='4' rx='1.200' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wght@800&family=Instrument+Sans:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light;--paper:#ff6b35;--ink:#1f1512;--go:#1f3bff;--sheet:#ffe9dd;--track:#d9bfb2}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--paper:#3a140a;--ink:#ffe6d8;--go:#4c63ff;--sheet:#561f10;--track:#8a4a37}}
+:root[data-theme=dark]{color-scheme:dark;--paper:#3a140a;--ink:#ffe6d8;--go:#4c63ff;--sheet:#561f10;--track:#8a4a37}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:500 16px/1.45 "Instrument Sans",system-ui,sans-serif;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr);height:100dvh;overflow:hidden}
+h1,h2,p,ul{margin:0;padding:0}
+button,canvas{-webkit-tap-highlight-color:transparent}
+button{font:600 16px/1 "Instrument Sans",system-ui,sans-serif;color:inherit;background:none;border:0;min-height:44px;padding:0 4px;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px;border-radius:6px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:relative;overflow:hidden}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer;-webkit-user-select:none;user-select:none}
+#scene:focus-visible{outline-offset:-5px;border-radius:14px}
+#head,#dock{position:absolute;left:0;right:0;padding-inline:max(18px,env(safe-area-inset-left)) max(18px,env(safe-area-inset-right));pointer-events:none}
+#head{top:0;padding-top:max(16px,env(safe-area-inset-top));display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px}
+#head>div{grid-column:1;display:flex;justify-content:space-between;align-items:center;gap:10px}#head>p{grid-column:1}
+#home{flex:none;pointer-events:auto;display:inline-flex;align-items:center;min-height:44px;margin-block:-6px;color:inherit;font-weight:600;text-underline-offset:4px;text-decoration-thickness:1.5px}
+claude-share{flex:none;pointer-events:auto;--claude-color:var(--ink);--claude-background:transparent;--claude-height:36px}
+h1{font:800 clamp(31px,8.6vw,50px)/1 Anybody,"Arial Black",system-ui,sans-serif;letter-spacing:-.02em}
+#status{margin-top:7px;font-size:17px;line-height:1.35;max-width:32ch;min-height:2.7em}
+#preview{grid-area:1/2/3/3;align-self:start;position:relative;width:104px;margin:0;line-height:0}
+#head:has(#preview:not([hidden])) h1{font-size:clamp(26px,7.2vw,50px)}#head:has(#preview:not([hidden])) :is(claude-share,#home){display:none}
+#video{width:100%;height:auto;border-radius:14px;transform:scaleX(-1);background:#1f1512}
+#skeleton{position:absolute;inset:0;width:100%;height:100%}
+</style>
+<main id="stage">
+  <canvas id="scene" tabindex="0" role="application" aria-label="Robot arm with five blocks. Arrow keys steer, space grabs and drops."></canvas>
+  <header id="head">
+    <div><h1>Copycat arm</h1><a id="home" href="../" hidden>Portfolio</a><claude-share></claude-share></div>
+    <p id="status" role="status">A robot arm that copies your hand.</p>
+    <figure id="preview" hidden><video id="video" playsinline muted aria-label="Your camera"></video><canvas id="skeleton" aria-hidden="true"></canvas></figure>
+  </header>
+
+<style>
+#dock{bottom:0;padding-bottom:max(14px,env(safe-area-inset-bottom));display:grid;gap:4px 10px;grid-template-columns:minmax(0,1fr) auto auto}
+#dock>*{pointer-events:auto}
+#score{align-self:center;font-weight:600;white-space:nowrap}
+#score b{font:800 26px/1 Anybody,"Arial Black",system-ui,sans-serif}
+#time{margin-left:12px;font-variant-numeric:tabular-nums}
+#reset,#hood{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1.5px;white-space:nowrap}
+#hood{margin-left:6px}
+#play{grid-column:1/-1;display:flex;gap:10px}
+#play button{flex:1;min-height:56px;font-size:17px;border-radius:16px;padding:0 10px;background:var(--ink);color:var(--paper);white-space:nowrap;-webkit-user-select:none;user-select:none}
+#play #camera{flex:1.45;background:var(--go);color:#fff}
+#play #camera.quiet{background:var(--ink);color:var(--paper)}
+#play button:active{transform:translateY(2px)}
+#private{grid-column:1/-1;font-size:14px;margin-top:3px}
+@media(max-width:385px){#score .word{display:none}}
+</style>
+  <section id="dock" aria-label="Controls">
+    <p id="score"><b id="tower">1</b> of 5<span class="word"> stacked</span><span id="time" hidden>0:00</span></p>
+    <button id="reset" type="button">Reset</button>
+    <button id="hood" type="button" aria-expanded="false" aria-controls="panel">Under the hood</button>
+    <div id="play">
+      <button id="grab" type="button">Grab</button>
+      <button id="camera" type="button">Use my camera</button>
+    </div>
+    <p id="private">Your video never leaves this device.</p>
+  </section>
+</main>
+
+<style>
+#panel{background:var(--sheet);padding:14px max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));max-height:56dvh;overflow-y:auto}
+#panel header{display:flex;justify-content:space-between;align-items:center}
+h2{font:800 22px/1.1 Anybody,"Arial Black",system-ui,sans-serif}
+#close{text-decoration:underline;text-underline-offset:4px}
+#joints{list-style:none;margin:6px 0 14px}
+#joints li{display:grid;grid-template-columns:74px minmax(0,1fr) 48px;gap:12px;align-items:center;padding:5px 0}
+#joints i{height:4px;border-radius:2px;background:var(--track);position:relative}
+#joints b{position:absolute;top:-6px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--go)}
+#joints output{text-align:right;font-variant-numeric:tabular-nums}
+#panel dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:0 0 14px}
+#panel dt{font-weight:600}#panel dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+#panel p{max-width:62ch;margin-bottom:10px}#panel p:last-child{margin:0;font-size:14px}
+@media(max-width:899px){.open #dock{display:none}}
+@media(min-width:900px){
+  body.open{grid-template-columns:minmax(0,1fr) 360px}
+  .open #panel{grid-area:1/2/3/3;max-height:none;padding:26px 26px 22px}
+  #stage{grid-row:1/3}
+  #head,#dock{padding-inline:32px}#head{padding-top:26px}
+  #dock{grid-template-columns:auto auto auto minmax(0,1fr) auto;align-items:center;padding-bottom:24px;column-gap:18px}
+  #play{grid-column:5;grid-row:1}#play button,#play #camera{flex:none;min-width:150px}
+  #private{grid-column:1/-1;text-align:right}
+}
+@media(max-height:520px) and (orientation:landscape) and (max-width:1100px){
+  #stage{display:grid;grid-template:auto 1fr/minmax(250px,36%) minmax(0,1fr)}
+  #scene{position:static;grid-area:1/2/3/3}
+  #head,#dock{position:static;padding-right:8px}#dock{align-self:end;grid-template-columns:minmax(0,1fr) auto}
+  #score{grid-column:1/-1}#head{grid-template-columns:minmax(0,1fr)}#head>*{grid-column:1}#hood{margin:0}
+  #preview{grid-area:auto;width:84px;margin-top:4px}#private{display:none}#play button{font-size:16px}h1,#head:has(#preview:not([hidden])) h1{font-size:27px}
+  #status{font-size:16px;min-height:0}
+}
+</style>
+<aside id="panel" aria-labelledby="hood-title" hidden>
+  <header><h2 id="hood-title">Under the hood</h2><button id="close" type="button">Close</button></header>
+  <ul id="joints" aria-label="Joint angles"></ul>
+  <dl>
+    <dt>Hand tracking</dt><dd id="tracking">Camera is off</dd>
+    <dt>Behind its target</dt><dd id="behind">0.0 cm</dd>
+  </dl>
+  <p>Your hand picks a direction and says when to grab. The page works out how far to reach, then solves the five joint angles that put the gripper there, exactly, on every step. Each motor then moves as fast as its own speed and acceleration limits allow, so the arm always trails you a little.</p>
+  <p>It climbs over anything in its way, and smooths out shaky hands without slowing down fast ones.</p>
+  <p>Built with TypeScript, Three.js and MediaPipe. Drawn as if each block were 8 cm wide.</p>
+</aside>
+
+<noscript>This page needs JavaScript to draw the robot arm.</noscript>
+<script type="importmap">{"imports":{
+"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+"@mediapipe/tasks-vision":"https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/vision_bundle.mjs"}}</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -264,4 +264,10 @@ $('.wall').addEventListener('click', e => {
   });
   go('scan');
 }
+
+/* ---------- copycat arm: the clip plays only while you can see it ---------- */
+{
+  const clip = $('#cc');
+  if (!calm) new IntersectionObserver(([e]) => { if (e.isIntersecting) clip.play().catch(() => {}); else clip.pause(); }, { threshold: .2 }).observe(clip);
+}
 }

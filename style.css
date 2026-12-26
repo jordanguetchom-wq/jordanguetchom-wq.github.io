@@ -50,12 +50,13 @@ button,input{font:inherit;color:inherit}
 .hello{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:22px 56px;align-items:end;padding-top:clamp(28px,3vw,46px)}
 .hello p{font-size:20px;line-height:1.55}
 .go{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px;max-width:none}
-.wall{list-style:none;margin:0;padding:clamp(34px,3.4vw,50px) 0 clamp(30px,3vw,40px);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(18px,1.9vw,28px) 18px}
+.wall{list-style:none;margin:0;padding:clamp(34px,3.4vw,50px) 0 clamp(30px,3vw,40px);display:flex;flex-wrap:wrap;justify-content:center;--n:7;--gx:18px;gap:clamp(18px,1.9vw,28px) var(--gx)}
+.wall li{flex:0 0 calc((100% - (var(--n) - 1)*var(--gx))/var(--n) - .1px)}
 .tool{display:block;text-decoration:none;text-align:center}
 .obj{display:grid;place-items:center;width:min(100%,158px);aspect-ratio:1;margin-inline:auto;border-radius:50%;background:var(--spot);transition:transform .45s cubic-bezier(.3,1.4,.5,1)}
 .art{width:68%}
 .tool:hover .obj{transform:scale(1.05)}
-.wall li:nth-child(6n+1),#tire,#polisher{--spot:#c9e5ea}
+.wall li:nth-child(6n+1),#tire,#polisher,#copycat{--spot:#c9e5ea}
 .wall li:nth-child(6n+2),#pendulum,#matching{--spot:#ffd3bf}
 .wall li:nth-child(6n+3),#bridge,#gripper{--spot:#ffe79c}
 .wall li:nth-child(6n+4),#stm32{--spot:#d5d6f2}
@@ -66,10 +67,10 @@ button,input{font:inherit;color:inherit}
 .tool:hover .art,.tool:focus-visible .art{transform:translateY(-6px)}
 .tool.taken .art{transform:translateY(-26px) scale(1.12);opacity:0}
 @media(max-width:820px){.hello{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:760px){.wall{grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 10px}.tool b{font-size:15px;margin-top:10px}}
-@media(max-width:520px){.wall{grid-template-columns:repeat(3,minmax(0,1fr))}.obj{width:min(100%,108px)}}
+@media(max-width:760px){.wall{--n:5;--gx:10px;row-gap:22px}.tool b{font-size:15px;margin-top:10px}}
+@media(max-width:520px){.wall{--n:3}.obj{width:min(100%,108px)}}
 
-/* six main projects: words on the left, one thing to try on the right */
+/* main projects: words on the left, one thing to try on the right */
 .proj{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,6vw,96px);align-items:center;min-height:min(100vh,900px);padding-block:clamp(48px,6vw,84px)}
 .txt img{margin-top:30px;width:min(100%,270px);aspect-ratio:1;object-fit:cover;border-radius:50%}
 #bridge .txt img{object-position:36% 50%}
@@ -84,6 +85,7 @@ button,input{font:inherit;color:inherit}
 .phones>div{display:flex;justify-content:center;gap:clamp(12px,1.8vw,24px);animation:in .45s ease-out}
 .phones img{flex:0 1 210px;width:auto;border-radius:clamp(16px,1.9vw,27px);object-fit:cover;object-position:0 0;box-shadow:0 0 0 clamp(4px,.5vw,7px) #10282f,0 26px 34px -10px rgba(16,40,47,.35)}
 .phones{width:100%;margin-bottom:14px}
+.clip{width:min(74%,290px);margin-bottom:14px}.clip video{display:block;width:100%;height:auto;border-radius:27px;background:#ff6b35;box-shadow:0 0 0 clamp(4px,.5vw,7px) #10282f,0 26px 34px -10px rgba(16,40,47,.35)}
 @keyframes in{from{opacity:0;transform:translateY(8px)}}
 @media(max-width:820px){.proj{grid-template-columns:minmax(0,1fr);min-height:0;padding-block:52px}.txt img{display:none}.stage{justify-content:center;min-height:min(640px,100vw - 36px)}.stage .rng{width:min(84%,430px)}}
 @media(max-width:560px){.phones>div{justify-content:flex-start;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:-18px;padding:8px 24px 34px}.phones{margin-bottom:-14px}.phones img{flex:0 0 204px;border-radius:25px;scroll-snap-align:center}.seg button{padding:0 14px}}

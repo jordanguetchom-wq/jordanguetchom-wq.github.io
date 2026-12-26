@@ -1,0 +1,23 @@
+{
+ "size": 7819105,
+ "sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+ "pieces": [
+  {
+   "base64": "AABQSwMEFAAAAAAAYRuaVm99FpcmtCMAJrQjABQAAABoYW5kX2RldGVjdG9yLnRmbGl0ZQ=="
+  },
+  {
+   "file": "hand_detector.txt",
+   "length": 3119840
+  },
+  {
+   "base64": "AABQSwMEFAAAAAAAYRuaVtSWfGUlmlMAJZpTAB4AAABoYW5kX2xhbmRtYXJrc19kZXRlY3Rvci50ZmxpdGU="
+  },
+  {
+   "file": "hand_landmarks_detector.txt",
+   "length": 7305268
+  },
+  {
+   "base64": "UEsBAhQDFAAAAAAAYRuaVm99FpcmtCMAJrQjABQAAAAAAAAAAAAAAIABAgAAAGhhbmRfZGV0ZWN0b3IudGZsaXRlUEsBAhQDFAAAAAAAYRuaVtSWfGUlmlMAJZpTAB4AAAAAAAAAAAAAAIABXLQjAGhhbmRfbGFuZG1hcmtzX2RldGVjdG9yLnRmbGl0ZVBLBQYAAAAAAgACAI4AAAC9TncAAAA="
+  }
+ ]
+}

@@ -1,0 +1,1 @@
+{ "extends": "./tsconfig.json", "compilerOptions": { "outDir": "build-test", "rootDir": ".", "types": ["node"] }, "include": ["src/kinematics.ts", "src/motion.ts", "src/filter.ts", "src/handmap.ts", "src/blocks.ts", "src/robot.ts", "src/pilot.ts", "tests"] }
