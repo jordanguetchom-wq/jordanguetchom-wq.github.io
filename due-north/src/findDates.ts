@@ -25,8 +25,10 @@ export interface DateHit {
   day: Day;
   /** The first day, when the text gives a range like "Jan 25-29". `day` is then the last one. */
   from?: Day;
-  /** True for "week of April 19". */
+  /** True for "week of April 19" and "week 5", where the day isn't given. */
   week?: boolean;
+  /** Counted from the first day of class, because the text only gives a week's number. */
+  isCounted?: boolean;
   /** "23:59", or null if the text gives no time. */
   time: string | null;
   /** Something worth double-checking. */
@@ -37,8 +39,9 @@ export interface DateHit {
   wrongWeekday?: boolean;
 }
 
-const MONTH = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?";
-const WEEKDAY = "(sun(?:day)?|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:s|nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?)\\.?";
+/** Loose about the endings, since "Febuary" and "Septemeber" are common typos. */
+const MONTH = "(jan[uary]*|feb[ruay]*|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:em[ber]*)?|oct(?:ob[er]*)?|nov(?:em[ber]*)?|dec(?:em[ber]*)?)\\.?";
+export const WEEKDAY = "(sun(?:day)?|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:s|nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?)\\.?";
 /** Schedules also use single letters. R is Thursday. */
 const LETTERS: Record<string, number> = { M: 1, T: 2, TU: 2, W: 3, TH: 4, R: 4, F: 5, S: 6, SA: 6, SU: 0 };
 const TH = "(?:st|nd|rd|th)?";
@@ -46,7 +49,7 @@ const TO = "\\s*(?:-|–|—|to|through|thru|until)\\s*";
 const COUNT: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
 
 const monthNumber = (word: string) => MONTHS.findIndex((m) => m.toLowerCase().startsWith(word.toLowerCase().slice(0, 3))) + 1;
-const weekdayNumber = (word: string) => WEEKDAYS.findIndex((w) => w.toLowerCase().startsWith(word.toLowerCase().slice(0, 3)));
+export const weekdayNumber = (word: string) => WEEKDAYS.findIndex((w) => w.toLowerCase().startsWith(word.toLowerCase().slice(0, 3)));
 const fullYear = (y: string) => (y.length === 2 ? 2000 + +y : +y);
 
 /** "You may 1) ask..." and "HW 2 may be late" are not about May. */
@@ -93,8 +96,8 @@ export function findDates(text: string, rules: DateRules): DateHit[] {
   const between = (from: Day | null, to: Day | null, word: string | undefined, at: number, end: number) =>
     from && to && from < to && daysBetween(from, to) < 200 ? said(to, word, { at, end, from }) : null;
 
-  // 2027-01-22
-  each("\\b(20\\d\\d)-(\\d\\d)-(\\d\\d)\\b", (m, at, end) => said(makeDay(+m[1], +m[2], +m[3]), undefined, { at, end }));
+  // 2027-01-22 and 2027/1/22
+  each("\\b(20\\d\\d)[-/](\\d\\d?)[-/](\\d\\d?)\\b", (m, at, end) => said(makeDay(+m[1], +m[2], +m[3]), undefined, { at, end }));
 
   // Jan 25 - Jan 29, 2027 and Jan 25-29
   each(`(?:\\b${WEEKDAY},?\\s+)?\\b${MONTH}\\s*(\\d{1,2})${TH}${TO}(?:${WEEKDAY},?\\s+)?(?:${MONTH}\\s*)?(\\d{1,2})${TH}(?![\\d:]|\\s*(?:[ap]\\.?m|%))(?:,?\\s+(20\\d\\d))?`, (m, at, end) => {
@@ -107,7 +110,7 @@ export function findDates(text: string, rules: DateRules): DateHit[] {
   });
 
   // Fri, Jan 22nd, 2027
-  each(`(?:\\b${WEEKDAY},?\\s+(?:the\\s+)?)?\\b${MONTH}\\s*(\\d{1,2})${TH}(?![\\d]|:\\d)(?:(?:,\\s*|\\s+)(20\\d\\d)\\b)?`, (m, at, end) =>
+  each(`(?:\\b${WEEKDAY},?\\s+(?:the\\s+)?)?(?<!\\d-)\\b${MONTH}(?:\\s*|-)(\\d{1,2})${TH}(?![\\d]|:\\d)(?:(?:,\\s*|\\s+)(20\\d\\d)\\b)?`, (m, at, end) =>
     isVerb(m[2], text.slice(end), rules.loose) ? null
       : said(m[4] ? makeDay(+m[4], monthNumber(m[2]), +m[3]) : settle(monthNumber(m[2]), +m[3], rules), m[1], { at, end }));
 
@@ -145,14 +148,29 @@ export function findDates(text: string, rules: DateRules): DateHit[] {
     return said(slash(m[3], m[4], m[5]), word, { at, end });
   });
 
+  // 1-22-27, 1-22-2027 and 1.22.2027. With only two parts, "1-22" could just as well be pages.
+  const near = +(rules.term?.start ?? rules.today).slice(0, 4);
+  each("(?<![\\d.-])(\\d{1,2})-(\\d{1,2})-(20\\d\\d|\\d\\d)(?![\\d-])|(?<![\\d.-])(\\d{1,2})\\.(\\d{1,2})\\.(20\\d\\d)(?![\\d.]\\d)", (m, at, end) => {
+    const [a, b, y] = m[1] ? [m[1], m[2], m[3]] : [m[4], m[5], m[6]];
+    return Math.abs(fullYear(y) - near) < 3 ? said(slash(a, b, y), undefined, { at, end }) : null;
+  });
+
   if (rules.loose) {
-    const now = rules.today, on = weekday(now);
+    const now = rules.today, on = weekday(now), nextMonday = addDays(mondayOf(now), 7);
     each("\\b(?:today|tonight|tonite)\\b", (m, at, end) => ({ at, end, day: now, time: /night|nite/i.test(m[0]) ? "23:59" : null }));
     each("\\b(?:tomorrow|tmrw|tmr|tmw)\\b", (_m, at, end) => ({ at, end, day: addDays(now, 1), time: null }));
     each("\\bin\\s+(\\d{1,2}|an?|one|two|three|four|five|six)\\s+(day|week)s?\\b", (m, at, end) => {
       const n = COUNT[m[1].toLowerCase()] ?? +m[1];
       return { at, end, day: addDays(now, n * (m[2].toLowerCase() === "week" ? 7 : 1)), time: null };
     });
+    // Wednesday of next week, next week on Wednesday
+    each(`\\b(?:${WEEKDAY}\\s+(?:of\\s+)?next\\s+week|next\\s+week,?\\s+(?:on\\s+)?${WEEKDAY})(?![a-z])`, (m, at, end) =>
+      ({ at, end, day: addDays(nextMonday, (weekdayNumber(m[1] ?? m[2]) + 6) % 7), time: null }));
+    each("\\b(?:the\\s+)?end\\s+of\\s+(the|this|next)\\s+week\\b", (m, at, end) => {
+      const friday = addDays(nextMonday, -3);
+      return { at, end, day: /next/i.test(m[1]) || friday < now ? addDays(friday, 7) : friday, time: null };
+    });
+    each("\\bnext\\s+week\\b(?!\\s+of)", (_m, at, end) => ({ at, end, from: nextMonday, day: addDays(nextMonday, 4), week: true, time: null }));
     // Thursday the 11th
     each(`\\b${WEEKDAY},?\\s+(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)\\b(?!\\s+(?:of|${MONTH}))`, (m, at, end) => {
       const next = Array.from({ length: 100 }, (_, i) => addDays(now, i)).filter((d) => +d.slice(8) === +m[2]);
@@ -206,7 +224,7 @@ export function findTimes(text: string, loose = false): TimeHit[] {
   });
   each(/\b(\d{1,2})(?::(\d\d))?\s*([ap])\.?m\b\.?/gi, (m, at, end) => { if (+m[1] <= 12) add(at, end, to24(+m[1], m[3]), m[2]); });
   each(/\b(\d{1,2}):(\d\d)([ap])\b/gi, (m, at, end) => { if (+m[1] <= 12) add(at, end, to24(+m[1], m[3]), m[2]); });
-  each(/\b(\d{1,2}):([0-5]\d)(?::[0-5]\d)?\b(?!\s*[ap]\.?m)/gi, (m, at, end) => {
+  each(/\b(\d{1,2}):([0-5]\d)(?::[0-5]\d)?\b(?!\s*[ap]\.?m)(?:\s*(?:-|–|—|to|until)\s*\d{1,2}:[0-5]\d\b)?/gi, (m, at, end) => {
     const hour = +m[1];
     if (hour > 12 || m[1].length === 2 && m[1][0] === "0") add(at, end, hour, m[2]);
     else if (hour === 12 || hour < 7 || (hour === 11 && m[2] === "59")) add(at, end, to24(hour, "p"), m[2], hour === 11 ? undefined : "AM or PM isn't written. Read as PM.");
@@ -225,7 +243,7 @@ export function findTimes(text: string, loose = false): TimeHit[] {
 }
 
 /** Give each date the time written beside it, if there is one, and stretch the hit to cover both. */
-function attachTimes(text: string, hits: DateHit[], loose: boolean): void {
+export function attachTimes(text: string, hits: DateHit[], loose: boolean): void {
   const joins = /^[\s,;:()@|–—-]*(?:(?:due|by|at|before|from|no later than|on|starting|of)[\s,:(]*)*$/i;
   const used = new Set<TimeHit>();
   const times = findTimes(text, loose);

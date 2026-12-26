@@ -345,6 +345,215 @@ test("'the final op-ed' is not a final exam, and bullets from a PDF are not tabl
 });
 
 test("weights in a sentence", () => {
+  assert.deepEqual(syllabus("Assessment\tDate\tShare\nHW1\t22 Jan\t15%\nTest 1\t18 Feb\t40%\nFinal\t4 May, 14:45 - 16:45\t45%").weights.map((w) => `${w.name} ${w.percent}`), ["HW1 15", "Test 1 40", "Final 45"], "without the dates");
+  assert.deepEqual(syllabus("Lab reports count for 70% of the grade, the oral presentation for 10% and the final exam for 20%. Late reports lose 10% per day.").weights.map((w) => `${w.name} ${w.percent}`), ["Lab reports 70", "Oral presentation 10", "Final exam 20"]);
   const r = syllabus("Your course grade is made up of homework (30%), three projects (45%), and a take-home final exam (25%).");
   assert.deepEqual(r.weights.map((w) => [w.name, w.percent]), [["Homework", 30], ["Projects", 45], ["Take-home final exam", 25]]);
+});
+
+test("a table that only numbers its weeks is counted from the first day of term", () => {
+  const r = syllabus(`Week\tTopic\tReading\tDue
+1\tFluid properties\t1.1-1.6\t
+2\tPressure\t2.1-2.4\tHW 1
+5\tReview\t\tExam 1
+15\tPumps\t\tFinal report`);
+  assert.deepEqual(got(r), ["HW 1 | 2027-01-18", "Exam 1 | 2027-02-08", "Final report | 2027-04-19"]);
+  assert.match(r.found[0].checks.join(), /only gives the week \(Jan 18 to Jan 22\)/);
+  assert.equal(r.weekOne, "2027-01-11", "so the screen can say what it counted from");
+  assert.equal(syllabus("HW 1 is due January 20.").weekOne, undefined, "nothing was counted here");
+});
+
+test("week 1 can be corrected, and the syllabus's own first day of class wins over the term's", () => {
+  const text = "Homework 1 is due in week 2.";
+  assert.deepEqual(got(syllabus(text, { weekOne: "2027-01-20" })), ["Homework 1 | 2027-01-25"]);
+  assert.deepEqual(got(syllabus(text, { year: 2026 })), ["Homework 1 | 2026-01-12"], "the week of January 11 that year, plus one");
+  assert.deepEqual(got(syllabus(`Classes begin Tuesday, January 19.\n\n${text}`)), ["Homework 1 | 2027-01-25"]);
+  assert.deepEqual(got(syllabus(`First day of class\tJanuary 4\nFinal exam\tMay 3\n\n${text}`)), ["Homework 1 | 2027-01-11", "Final exam | 2027-05-03"]);
+});
+
+test("ways to say which day of which week", () => {
+  const due = (words: string) => syllabus(`The project proposal is due ${words}.`).found.map((f) => f.due).join();
+  for (const words of ["Friday of week 3", "on the Friday of Week 3", "Friday, week 3", "in week 3 on Friday", "week 3 (Friday)", "by the end of week 3", "at the end of the third week", "Friday of the 3rd week of classes", "Fri. wk 3", "on Friday in Week Three"])
+    assert.equal(due(words), "2027-01-29", words);
+  assert.equal(due("at 5 PM on Friday of week 3"), "2027-01-29T17:00");
+  assert.equal(due("Friday of week 3 by 11:59 PM"), "2027-01-29T23:59");
+  assert.equal(due("at the beginning of week 3"), "2027-01-25");
+  for (const words of ["in week 3", "during the third week of the semester", "week 3"]) assert.equal(due(words), "2027-01-25", words);
+  assert.deepEqual(got(syllabus("Quizzes are given in weeks 3, 6, and 9.")), ["Quiz 1 | 2027-01-25", "Quiz 2 | 2027-02-15", "Quiz 3 | 2027-03-08"]);
+  assert.deepEqual(got(syllabus("• Quizzes (10%): weeks 3 and 6, in class on Thursday")), ["Quiz 1 | 2027-01-28", "Quiz 2 | 2027-02-18"]);
+  assert.deepEqual(got(syllabus("• Milestone 1, problem definition: Friday of week 3\n• Final design review: in lab, week 15")), ["Milestone 1, problem definition | 2027-01-29", "Final design review | 2027-04-19"]);
+});
+
+test("things with a week in them that aren't week numbers", () => {
+  for (const text of ["The report should take one week, 3 hours a day.", "Expect to spend 9 hours per week 2 of them in lab on homework.", "Homework is posted every second week.", "The first week of April is spring break, so no homework."])
+    assert.deepEqual(got(syllabus(text)), [], text);
+  assert.deepEqual(got(syllabus("Week 1/11: HW 1 due")), ["HW 1 | 2027-01-11"], "the week of January 11, not week 1");
+});
+
+test("a week's real date beats counting, and settles the other weeks too", () => {
+  const r = syllabus(`Week\tBeginning\tTopic
+1\tJan 11\tModelling
+8\tMar 1\tReview
+9\tMar 15\tRoot locus
+11\tMar 29\tBode plots
+
+• Midterm: week 8, Thursday, in class
+• Lab report: Friday of week 11
+• Project report: Friday of week 10`);
+  assert.deepEqual(got(r), ["Midterm | 2027-03-04", "Project report | 2027-03-26", "Lab report | 2027-04-02"], "the break before week 9 is counted");
+  assert.deepEqual(r.found.map((f) => f.checks.some((c) => /Counted from week 9/.test(c))), [false, true, false], "only week 10 had to be counted");
+  assert.equal(r.weekOne, undefined);
+  assert.deepEqual(got(syllabus("Exam 1 is in week 5 (Wednesday, February 10). The project is due Friday of week 6.")), ["Exam 1 | 2027-02-10", "Project | 2027-02-19"]);
+});
+
+test("a break without a number pushes the later weeks back", () => {
+  const table = (gap: string) => `Week\tTopic\tDue\n8\tDimensional analysis\tHW 6\n${gap}\n9\tPipe flow\tHW 7`;
+  assert.deepEqual(got(syllabus(table("\tSpring break\t"))), ["HW 6 | 2027-03-01", "HW 7 | 2027-03-15"]);
+  assert.deepEqual(got(syllabus(table("\tFast week\t"))), ["HW 6 | 2027-03-01", "HW 7 | 2027-03-08"]);
+});
+
+test("the day of the week can come from a sentence somewhere else", () => {
+  const table = "Week\tTopic\tDue\n2\tPressure\tHW 1\n3\tForces\tHW 2\n5\tReview\tExam 1";
+  assert.deepEqual(got(syllabus(`Homework is due Friday at 11:59 PM in the week shown.\n\n${table}`)), ["HW 1 | 2027-01-22T23:59", "HW 2 | 2027-01-29T23:59", "Exam 1 | 2027-02-08"]);
+  const series = syllabus(`Homework is due every Wednesday at noon.\n\n${table}`);
+  assert.deepEqual(series.found.filter((f) => f.sure).map((f) => `${f.title} | ${f.due}`), ["HW 1 | 2027-01-20T12:00", "HW 2 | 2027-01-27T12:00", "Exam 1 | 2027-02-08"]);
+});
+
+test("a heading for each week, with weekdays under it", () => {
+  const r = syllabus(`Week 1: Getting started
+- Introduce yourself on the discussion board by Wednesday
+
+Week 2: Audience
+- Read chapter 2
+- Discussion post due Thursday, two replies due Sunday
+- Quiz 1 due Sunday 11:59 PM
+
+Week 3: Memos
+- Memo draft due Friday`);
+  assert.deepEqual(got({ ...r, found: r.found.filter((f) => f.sure) }), ["Discussion board | 2027-01-13", "Discussion post | 2027-01-21", "Discussion post: two replies | 2027-01-24", "Quiz 1 | 2027-01-24T23:59", "Memo draft | 2027-01-29"]);
+  assert.ok(r.found.every((f) => !f.sure || !f.checks.length), JSON.stringify(r.found.map((f) => f.checks)));
+  assert.deepEqual(got(syllabus("Week 3 (Jan 25-31): Beams\n- HW 2 due Friday")), ["HW 2 | 2027-01-29"], "the same when the week has its dates");
+  const line = syllabus("Wk 3  Present worth, Ch 5, HW 2 due Mon, Quiz 1 Wed\nWk 5  Midterm Wed, no homework");
+  assert.deepEqual(got(line), ["HW 2 | 2027-01-25", "Quiz 1 | 2027-01-27", "Midterm | 2027-02-10"]);
+});
+
+test("a deadline with no date to go by is still pointed out", () => {
+  const rule = (text: string) => syllabus(text).unused.filter((u) => !u.aside).map((u) => `${u.day} ${u.quote}`);
+  for (const text of ["Lab reports are due one week after the experiment is finished.", "Pre-lab assignments are due at the start of your lab section.", "Homework is due on Wednesday at the start of class.",
+    "Slides are due 24 hours before your review.", "The final paper is due on the last day of class.", "Project 1 is due in mid-February.", "Project 1 is due in late April.", "Project 1 is due early in March.",
+    "Project 1 is due at the final exam.", "Project 1 is due by the last class.", "Your project must be uploaded by the last Friday of the semester.", "Turn in your project on the last day of classes.",
+    "Hand in the report at our final meeting.", "The deadline for the project is Friday of the second to last week.", "Submit the lab report within one week of the lab.", "Homework due MWF.",
+    "Discussion posts: initial post by Wednesday, two replies by Sunday, every week.", "Midterm: end of February", "Midterm (Feb.)", "Exam 1: February", "Presentations: last two weeks of class", "Presentations will be the final week of class."])
+    assert.deepEqual(rule(text), [`null ${text}`], text);
+  assert.deepEqual(rule("Homework is due at the start of class.\n\nHW 1\tdue Jan 20\nHW 2\tdue Jan 27"), [], "the homework has its dates, so there's nothing to point out");
+  assert.deepEqual(rule("The final paper is due on the last day of class.\n\n• Final paper: April 30"), [], "nor here");
+  assert.deepEqual(rule("The final paper is due on the last day of class.\n\n• Lab report 1: due April 9"), ["null The final paper is due on the last day of class."], "but another date doesn't settle this one");
+  for (const text of ["Late homework loses 10% per day after the due date.", "If you miss an exam, contact me within one week.", "No homework is due the week after break.", "All homework is due by 11:59 PM.", "Work submitted after the deadline gets a zero.",
+    "Regrade requests must be submitted in writing within one week.", "Solutions are posted after the homework is due.", "Ask questions about homework at least a day before it is due.", "Assignments must be submitted as a single PDF.", "Quizzes may be given at the start of any class."])
+    assert.deepEqual(rule(text), [], text);
+});
+
+test("an exam nobody has scheduled yet is kept without a date", () => {
+  for (const text of ["The final exam will be held at the time set by the registrar.", "The final exam time will be announced.", "The final exam takes place during finals week."]) assert.deepEqual(got(syllabus(text)), ["Final exam | null"], text);
+  assert.deepEqual(got(syllabus("Homework due dates will be announced in class.")), [], "homework in general isn't a task");
+  assert.deepEqual(got(syllabus("Three midterms: 2/5, 3/5, 4/9")), ["Midterm 1 | 2027-02-05", "Midterm 2 | 2027-03-05", "Midterm 3 | 2027-04-09"]);
+});
+
+test("the pieces of a project each keep its name", () => {
+  assert.deepEqual(got(syllabus("Final project: proposal due Feb 5, draft due Mar 3, report due Apr 20")), ["Final project: proposal | 2027-02-05", "Final project: draft | 2027-03-03", "Final project: report | 2027-04-20"]);
+  assert.deepEqual(got(syllabus("• Lab project (25%): demo in week 12, report due Friday of week 13")), ["Lab project: demo | 2027-03-29", "Lab project: report | 2027-04-09"]);
+  assert.deepEqual(got(syllabus("Lab 3: report due Feb 10")), ["Lab 3: report | 2027-02-10"]);
+  assert.deepEqual(got(syllabus("Assignments: HW 1 due Jan 20, HW 2 due Jan 27")), ["HW 1 | 2027-01-20", "HW 2 | 2027-01-27"], "but these have names of their own");
+  assert.deepEqual(got(syllabus("• Milestone 3, prototype demo: March 25\n• Deliverable 2: design report, April 9")), ["Milestone 3, prototype demo | 2027-03-25", "Deliverable 2: design report | 2027-04-09"], "one thing with two names");
+  assert.ok(syllabus("• Milestone 1: February 5").found.every((f) => !f.checks.length), "a milestone's date can't be the day it's handed out");
+  assert.deepEqual(got(syllabus("Reflection (10%): A two-page reflection on the course, due no later than May 3.")), ["Reflection | 2027-05-03"], "not 'Reflection: reflection'");
+  assert.deepEqual(got(syllabus("Module 3: The brain (Jan 25 - Jan 31)\n * Read chapter 3\n * Discussion 2: post by Thursday, reply by Sunday")), ["Discussion 2: post | 2027-01-28", "Discussion 2: reply | 2027-01-31"]);
+  assert.ok(syllabus("Week 3: Discussion 2: post by Thursday, reply by Sunday").found.every((f) => !f.checks.length), "two steps, not two dates for one thing");
+});
+
+test("one time for a whole list, and dates for more than one of anything", () => {
+  assert.deepEqual(got(syllabus("Each is to be submitted on Brightspace by 10 PM on the date listed: PS1, January 22; PS2, February 5; PS3, March 5.")), ["PS1 | 2027-01-22T22:00", "PS2 | 2027-02-05T22:00", "PS3 | 2027-03-05T22:00"]);
+  assert.ok(syllabus("Problem sets are due on these dates: PS1, January 22; PS2, February 5.").found.every((f) => !f.checks.length), "'due' goes for all of them");
+  assert.deepEqual(got(syllabus("Peer evaluations are due February 5 and March 5.")), ["Peer evaluation 1 | 2027-02-05", "Peer evaluation 2 | 2027-03-05"]);
+  assert.deepEqual(got(syllabus("ALEKS objectives close at 11:59 PM on Sundays: Objective 1 on Jan. 24, Objective 2 on Feb. 7, Objective 3 on Feb. 28.")), ["Objective 1 | 2027-01-24T23:59", "Objective 2 | 2027-02-07T23:59", "Objective 3 | 2027-02-28T23:59"]);
+  const programs = "Assignment\tOut\tDue\nProgram 1\t1-13-27\t1-25-27\nMidterm\t\t3-4-27\n\nPrograms are due at 11:59 pm.";
+  assert.deepEqual(got(syllabus(programs)), ["Program 1 | 2027-01-25T23:59", "Midterm | 2027-03-04"]);
+});
+
+test("everything a sentence says is due gets found, whatever it's called", () => {
+  assert.deepEqual(got(syllabus("A one-paragraph topic statement is due March 16, and the finished paper is due in class on April 20.")), ["One-paragraph topic statement | 2027-03-16", "Paper | 2027-04-20"]);
+  assert.deepEqual(got(syllabus("Your team charter is due by the end of Week 2. A project proposal (5 pages) must be submitted by Friday of Week 4 at 5:00 PM.")), ["Team charter | 2027-01-22", "Project proposal | 2027-02-05T17:00"]);
+  assert.deepEqual(got(syllabus("Exam 1 covers chapters 1-3. It opens Friday, Feb 5 at 8:00 AM and closes Sunday, Feb 7 at 11:59 PM.")), ["Exam 1 | 2027-02-07T23:59"]);
+  assert.deepEqual(got(syllabus("Final exam (40%): to be scheduled during finals week")), ["Final exam | null"]);
+});
+
+test("an exam in a week's topics, and its day somewhere else, is one exam", () => {
+  const r = syllabus("Week\tBeginning\tTopic\n8\tMar 1\tReview and midterm\n9\tMar 15\tRoot locus\n\n• Midterm (25%): week 8, Thursday, in class");
+  assert.deepEqual(r.found.map((f) => [f.title, f.due, f.checks.length]), [["Midterm", "2027-03-04", 0]]);
+  const two = syllabus("Week 5: Exam 1\nWeek 10: Exam 2\n\nExam 1 is Wednesday, February 10. Exam 2 is Friday, March 19.");
+  assert.deepEqual(got(two), ["Exam 1 | 2027-02-10", "Exam 2 | 2027-03-19"]);
+});
+
+test("a bullet doesn't take its date from the bullet next to it", () => {
+  const r = syllabus("• Op-ed (20%): Write a 700-word op-ed on a local issue.\n• Site visit: We will tour the plant on Saturday, February 20.\n• Podcast (30%): Produce a 10-minute podcast episode.");
+  assert.deepEqual(got(r), []);
+  assert.deepEqual(got(syllabus("Week 3: January 25\n• HW 2 due\n• Quiz 1")), ["HW 2 | 2027-01-25", "Quiz 1 | 2027-01-25"], "but it does from a line above the bullets");
+});
+
+test("the quote includes the line the date came from, so it can be checked", () => {
+  const quotes = (text: string) => syllabus(text).found.map((f) => f.quote);
+  assert.deepEqual(quotes("Week 2 (January 18-22): Damping\n• Homework 1 due Friday"), ["Week 2 (January 18-22): Damping … Homework 1 due Friday"]);
+  assert.deepEqual(quotes("Homework 3\nDue: January 22"), ["Homework 3 … Due: January 22"]);
+  assert.deepEqual(quotes("• Homework 3 due January 22"), ["Homework 3 due January 22"], "one line needs nothing else");
+  assert.deepEqual(quotes("Week 3 (Jan 25-29): Forced vibration of systems with a single degree of freedom\n• Quiz 2 (ungraded), covers the reading for the week"), ["Week 3 (Jan 25-29): Forced vibration of systems with a single degree of freedom … Quiz 2 (ungraded), covers the reading for the week"]);
+  assert.deepEqual(syllabus("Week 3 (Jan 25-29): Forced vibration of systems with a single degree of freedom\n• Quiz 2 (ungraded), covers the reading for the week").found.map((f) => f.sure), [false], "still seen as ungraded");
+});
+
+test("a cell that just says something is due, in a column with an unusual heading", () => {
+  const table = (rows: string) => syllabus(`Date\tIn class\tHave ready\nFeb 3\tInstructions\tRead ch. 5\n${rows}`);
+  assert.deepEqual(got(table("Feb 17\tResearch\tInstruction set due\nFeb 24\tMemos\tMemo assignment due")), ["Instruction set | 2027-02-17", "Memo assignment | 2027-02-24"]);
+  assert.deepEqual(table("Feb 17\tResearch\tEverything on the checklist from last week must be submitted, one per group").unused.filter((u) => !u.aside).map((u) => u.day), ["2027-02-17"], "a row that says so is never tucked away");
+  assert.deepEqual(table("Feb 17\tNo class, the deadline to withdraw\t").unused.filter((u) => !u.aside), []);
+});
+
+test("a heading can say which day and time everything under it is due", () => {
+  const rows = "1\tJan 11 – Jan 17\tSyllabus quiz; Introduction post\n2\tJan 18 – Jan 24\tHomework 1\n5\tFeb 8 – Feb 14\tExam 1 (opens Thursday)";
+  const r = syllabus(`Module\tDates\tDue Sunday at 11:59 p.m.\n${rows}`);
+  assert.deepEqual(got(r), ["Syllabus quiz | 2027-01-17T23:59", "Introduction post | 2027-01-17T23:59", "Homework 1 | 2027-01-24T23:59", "Exam 1 | 2027-02-14T23:59"]);
+  assert.ok(r.found.every((f) => !f.checks.length), "nothing left to guess");
+  assert.deepEqual(got(syllabus("Module\tDates\tDue Wednesday\n1\tJan 14 – Jan 20\tHomework 1")), ["Homework 1 | 2027-01-20"], "a week that starts on a Thursday");
+  assert.deepEqual(got(syllabus("Date\tTopic\tDue by 5 PM\nJan 13\tStress\tHW 1")), ["HW 1 | 2027-01-13T17:00"]);
+});
+
+test("a lab and its report on one line", () => {
+  const r = syllabus("Lab 1 (1/13) Safety, meters - report due 1/20\nLab 2 (1/20) Voltage dividers - report due 1/27\nProject build sessions 3/17, 3/24, 3/31\nProject demos 4/7");
+  assert.deepEqual(r.found.filter((f) => f.sure).map((f) => `${f.title} | ${f.due}`), ["Lab 1 report | 2027-01-20", "Lab 2 report | 2027-01-27", "Project demo | 2027-04-07"]);
+});
+
+test("names in one column and dates in the next, with no headings", () => {
+  const r = syllabus("Key dates\n\nCase brief #1\tJanuary 29th\nMidterm essay exam\tMarch 3rd (in class)\nSpring break\tMarch 8-12\nPaper topic approved by\tMarch 19th\nLast day to withdraw\tMarch 26\nResearch paper, full draft\tApril 16th\nResearch paper, final\tApril 30th, 5:00 PM");
+  assert.deepEqual(r.found.filter((f) => f.sure).map((f) => `${f.title} | ${f.due}`), ["Case brief #1 | 2027-01-29", "Midterm essay exam | 2027-03-03", "Paper topic approved | 2027-03-19", "Research paper, full draft | 2027-04-16", "Research paper, final | 2027-04-30T17:00"]);
+  assert.deepEqual(got(syllabus("Jan 13\tStress and strain\nJan 15\tHooke's law\nJan 20\tAxial loads")), [], "the other way round is only a list of lectures");
+});
+
+test("a numbered list, each with a name, some sentences and then its date", () => {
+  const r = syllabus("Assignments\n\n1. Resume and cover letter. Upload a PDF to Brightspace by 11:59 p.m. on Friday, Jan. 29.\n2. Technical description. Draft for peer review: Feb. 8. Revised version: Feb. 15.\n3. Instructions. You'll write a set of instructions and test them on a classmate. Due Mar. 1.\n4. Proposal. Due Mar. 22 at the beginning of class.\n5. Formal report. A complete draft is due April 12, and the final version is due April 28.");
+  assert.deepEqual(got(r), ["Resume and cover letter | 2027-01-29T23:59", "Technical description: draft for peer review | 2027-02-08", "Technical description: revised version | 2027-02-15", "Instructions | 2027-03-01", "Proposal | 2027-03-22", "Formal report: complete draft | 2027-04-12", "Formal report: final version | 2027-04-28"]);
+});
+
+test("dates listed after a weekday are the only ones, not every week", () => {
+  assert.deepEqual(got(syllabus("WebWork sets close Mondays at 11:59 pm: 1/25, 2/1, 2/15.")), ["WebWork set 1 | 2027-01-25T23:59", "WebWork set 2 | 2027-02-01T23:59", "WebWork set 3 | 2027-02-15T23:59"]);
+  const r = syllabus("Homework is due on Fridays at 5 PM: 1/22, 2/5 and 2/19.");
+  assert.deepEqual(got(r), ["Homework 1 | 2027-01-22T17:00", "Homework 2 | 2027-02-05T17:00", "Homework 3 | 2027-02-19T17:00"]);
+  assert.ok(r.found.every((f) => !f.repeat));
+});
+
+test("a rule about when things open and close", () => {
+  const r = syllabus("Exam 1\tFeb 8 - Feb 10\nExam 2\tMar 22 - Mar 24\n\nExams open at 8 AM on the first day and close at 11:59 PM on the last.");
+  assert.deepEqual(got(r), ["Exam 1 | 2027-02-10T23:59", "Exam 2 | 2027-03-24T23:59"], "the closing time is the one that counts");
+});
+
+test("one time for everything", () => {
+  const r = syllabus("Team contract is due Jan 22.\nThe final design review is April 15.\nFinal report due Apr 30 at noon.\n\nEverything is submitted on Brightspace by 5 PM on the date shown, except the reviews.");
+  assert.deepEqual(got(r), ["Team contract | 2027-01-22T17:00", "Final design review | 2027-04-15", "Final report | 2027-04-30T12:00"]);
 });

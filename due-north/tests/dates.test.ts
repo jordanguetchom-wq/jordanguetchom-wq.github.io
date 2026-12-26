@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { addDays, daysBetween, listDay, makeDay, mondayOf, sayDay, sayLeft, sayTime, today, weekday } from "../src/days.js";
-import { findDates, isDayFirst, type DateRules } from "../src/findDates.js";
+import { findDates, findTimes, isDayFirst, type DateRules } from "../src/findDates.js";
 
 // Friday, 15 January 2027. Spring term runs 11 January to 7 May.
 const NOW = "2027-01-15";
@@ -66,11 +66,23 @@ test("dates the way a syllabus writes them", () => {
   for (const [text, want] of cases) assert.deepEqual(read(text), want, text);
 });
 
+test("a range of hours is one time, its start", () => {
+  assert.deepEqual(read("Final: 4 May, 14:45 - 16:45"), ["2027-05-04 14:45"]);
+  assert.deepEqual(findTimes("10:20 to 11:10").map((t) => t.time), ["10:20"]);
+  assert.deepEqual(findTimes("8:00-10:00 AM, 1:30 - 2:45 pm").map((t) => t.time), ["08:00", "13:30"]);
+});
+
 test("ranges keep both ends", () => {
   assert.deepEqual(read("Week 3 (Jan 25 - Jan 29)"), ["2027-01-25..2027-01-29"]);
   assert.deepEqual(read("Jan 25–29"), ["2027-01-25..2027-01-29"]);
   assert.deepEqual(read("1/25-1/29"), ["2027-01-25..2027-01-29"]);
   assert.deepEqual(read("Feb 26 to March 2"), ["2027-02-26..2027-03-02"]);
+});
+
+test("misspelled months are still dates", () => {
+  for (const text of ["Febuary 12", "Feburary 12th", "Feb-12", "Febrary 12", "12 Febuary"]) assert.deepEqual(read(text), ["2027-02-12"], text);
+  for (const [text, day] of [["Janurary 22", "2027-01-22"], ["Januray 22", "2027-01-22"], ["Septemeber 5", "2027-09-05"], ["Jan-22", "2027-01-22"]]) assert.deepEqual(read(text), [day], text);
+  for (const text of ["Marketing 4", "Decision 3", "Mary 12", "Octave 2", "Augment 3", "Section 3-4", "Janitor 3"]) assert.deepEqual(read(text), [], text);
 });
 
 test("things that look like dates but aren't", () => {
@@ -146,4 +158,21 @@ test("each hit says where it was, so the words around it can become the title", 
   const text = "HW 2 due Fri, Jan 22 at 11:59 PM on paper";
   const [hit] = findDates(text, strict);
   assert.equal(text.slice(hit.at, hit.end), "Fri, Jan 22 at 11:59 PM");
+});
+
+test("dates with dashes and dots, as long as they have a year", () => {
+  const days = (text: string) => findDates(text, { today: "2027-01-12", term: { start: "2027-01-11", end: "2027-05-07" }, loose: false }).map((h) => h.day).join();
+  assert.equal(days("due 1-25-27"), "2027-01-25");
+  assert.equal(days("due 02-12-2027 at noon"), "2027-02-12");
+  assert.equal(days("due 2027/03/05"), "2027-03-05");
+  assert.equal(days("due 3.5.2027"), "2027-03-05");
+  for (const text of ["Call 419-55-2027", "pages 1-25", "Section 3.5.27", "ISBN 0-13-407-27", "1-25-99", "bolts 1-12-27-4"]) assert.equal(days(text), "", text);
+});
+
+test("quick typing: the end of the week, and next week", () => {
+  const read = (text: string) => findDates(text, { today: "2027-01-12", term: null, loose: true }).map((h) => `${h.from ?? ""}>${h.day}`).join();
+  assert.equal(read("essay by the end of the week"), ">2027-01-15");
+  assert.equal(read("essay due end of this week"), ">2027-01-15");
+  assert.equal(read("essay due end of next week"), ">2027-01-22");
+  assert.equal(read("essay due sometime next week"), "2027-01-18>2027-01-22");
 });

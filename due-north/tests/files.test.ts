@@ -47,6 +47,79 @@ test("with no space between rows, a line without a date continues the row above"
   assert.equal(layOut([page]), "Date\tTopic\tDue\n1/20\tStress\tHW 2 due Quiz 1\n1/27\tStrain\t");
 });
 
+test("a sentence under a table isn't part of its last row", () => {
+  const page = [
+    word("Assessment", 72, 700), word("Date", 200, 700), word("Share", 300, 700),
+    word("HW 1", 72, 688), word("22 Jan", 200, 688), word("5%", 300, 688),
+    word("Final", 72, 676), word("4 May", 200, 676), word("40%", 300, 676),
+    word("Homework is submitted before 23:59.", 72, 664),
+  ];
+  assert.equal(layOut([page]), "Assessment\tDate\tShare\nHW 1\t22 Jan\t5%\nFinal\t4 May\t40%\nHomework is submitted before 23:59.");
+});
+
+test("a break between two numbered weeks is a row of its own", () => {
+  const page = [
+    word("Week", 72, 700), word("Topic", 120, 700), word("Due", 300, 700),
+    word("8", 72, 688), word("Dimensional", 120, 688), word("HW 6", 300, 688), word("analysis", 120, 676),
+    word("Spring break", 120, 664),
+    word("9", 72, 652), word("Pipe flow", 120, 652), word("HW 7", 300, 652),
+  ];
+  assert.equal(layOut([page]), "Week\tTopic\tDue\n8\tDimensional analysis\tHW 6\n\tSpring break\t\n9\tPipe flow\tHW 7");
+});
+
+test("but a break that has its number stays with it", () => {
+  const page = [
+    word("Week", 72, 700), word("Topic", 120, 700), word("Due", 300, 700),
+    word("8", 72, 688), word("Dimensional analysis", 120, 688), word("HW 6", 300, 688),
+    word("Spring break", 120, 676), word("9", 72, 670), word("(no class)", 120, 664),
+    word("10", 72, 652), word("Pipe flow", 120, 652), word("HW 7", 300, 652),
+  ];
+  assert.doesNotMatch(layOut([page]), /\n\tSpring break/);
+});
+
+test("a table goes on after a row that runs across its columns", () => {
+  const page = [
+    word("Week", 72, 700), word("Topic", 120, 700), word("Reading", 250, 700), word("Due", 330, 700),
+    word("8", 72, 688), word("Lift and drag", 120, 688), word("7.1", 250, 688), word("HW 6", 330, 688),
+    word("SPRING BREAK, NO CLASSES OR OFFICE HOURS THIS WEEK", 110, 676),
+    word("9", 72, 664), word("Review", 120, 664), word("Exam 2", 330, 664),
+    word("10", 72, 652), word("Pipe flow", 120, 652), word("8.1", 250, 652), word("HW 7", 330, 652),
+    word("Late work isn't accepted once solutions are out, so plan ahead.", 72, 640),
+  ];
+  const lines = layOut([page]).split("\n");
+  assert.deepEqual([lines[3], lines[4]], ["9\tReview\t\tExam 2", "10\tPipe flow\t8.1\tHW 7"]);
+  assert.equal(lines[5], "Late work isn't accepted once solutions are out, so plan ahead.");
+});
+
+test("a wide cell further right is still part of the table", () => {
+  const page = [
+    word("Wk", 72, 700), word("Dates", 118, 700), word("Topics", 260, 700), word("Due", 330, 700),
+    word("16", 72, 680), word("Apr 26", 105, 680), word("Radiation", 175, 680), word("Report", 330, 680),
+    word("Final Exam, Wednesday, May 5,", 175, 660), word("May 5", 105, 654), word("10:15 am to 12:15 pm", 175, 648),
+  ];
+  assert.equal(layOut([page]).split("\n").at(-1), "\tMay 5\tFinal Exam, Wednesday, May 5, 10:15 am to 12:15 pm\t");
+});
+
+test("a date that comes after its week number still starts a row", () => {
+  const rows = [["Contract", "1 page", "Week 2 (Jan 22)"], ["Test plan", "3 pages", "Week 11 (Mar 26)"], ["Report", "9 pages", "Week 16 (Apr 30)"]];
+  const page = [word("Deliverable", 72, 700), word("Format", 180, 700), word("Date", 300, 700), ...rows.flatMap(([a, b, c], i) => [word(a, 72, 688 - 12 * i), word(b, 180, 688 - 12 * i), word(c, 300, 688 - 12 * i)])];
+  assert.equal(layOut([page]), "Deliverable\tFormat\tDate\nContract\t1 page\tWeek 2 (Jan 22)\nTest plan\t3 pages\tWeek 11 (Mar 26)\nReport\t9 pages\tWeek 16 (Apr 30)");
+  // However the dates are written, a table can't be all one row.
+  const odd = page.map((w) => ({ ...w, str: w.str.replace(/Week \d+ \((.*)\)/, "wk. of the $1") }));
+  assert.equal(layOut([odd]).split("\n").length, 4);
+});
+
+test("a name that wraps onto a second line is still one name", () => {
+  const page = [
+    word("Assignment", 72, 700), word("Points", 200, 700), word("Due", 300, 700),
+    word("HW 4", 72, 688), word("20", 200, 688), word("Mar 17", 300, 688),
+    word("Materials selection", 72, 676), word("60", 200, 676), word("Apr 19", 300, 676),
+    word("project", 72, 664),
+    word("Final exam", 72, 652), word("150", 200, 652), word("May 6", 300, 652),
+  ];
+  assert.equal(layOut([page]), "Assignment\tPoints\tDue\nHW 4\t20\tMar 17\nMaterials selection project\t60\tApr 19\nFinal exam\t150\tMay 6");
+});
+
 test("centred headings: cells go by where the column really starts", () => {
   const page = [
     word("Dates", 118, 700), word("Topics", 260, 700), word("Due", 460, 700),

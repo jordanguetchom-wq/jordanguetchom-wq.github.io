@@ -14,14 +14,14 @@ export function agree(a, b) {
     return !!timeOf(a) && !!timeOf(b) && Math.abs(Date.parse(`${a}Z`) - Date.parse(`${b}Z`)) <= 60_000;
 }
 /** Words that split one project into separate things to hand in. */
-const STAGES = new Set("draft proposal presentation report poster outline milestone progress abstract demo prototype memo paper essay revision redo part bonus practice".split(" "));
+const STAGES = new Set("draft proposal presentation report poster outline milestone progress abstract demo prototype memo paper essay revision redo part bonus practice reply".split(" "));
 /** Are these the same piece of work? Only makes sense inside one class. */
 export function sameThing(a, b) {
     const x = identify(a.title), y = identify(b.title);
     if (x.type !== y.type)
         return false;
     const sameDay = a.due !== null && b.due !== null && dayOf(a.due) === dayOf(b.due);
-    const stages = (words) => words.map((w) => w.replace(/s$/, "")).filter((w) => STAGES.has(w) && !(x.type === "lab" && w === "report")).sort().join(" ");
+    const stages = (words) => words.map((w) => w.replace(/ies$/, "y").replace(/s$/, "")).filter((w) => STAGES.has(w) && !(x.type === "lab" && w === "report")).sort().join(" ");
     if (stages(x.words) !== stages(y.words) && !(sameDay && (!stages(x.words) || !stages(y.words))))
         return false;
     if (x.number || y.number)

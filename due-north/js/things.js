@@ -1,11 +1,11 @@
 // Recognises the work named in a piece of text: "HW2", "Final project report", "Midterm Exam 1".
-/** "3", "#3", "No. 3", "(3)", "3a", "II". Not "25%", "20 points" or "8:00". */
-const NUMBER = "(?:\\s*[-(]?\\s*(?:#|no\\.?|number|num\\.?)?\\s*(?:\\d{1,2}[a-d]?|[IVX]{1,4})\\b\\)?(?!\\s*(?:%|points?\\b|pts?\\b|[/:]\\d|\\.\\d)))?";
-const ADJ = "(?:final|term|group|team|design|course|senior|capstone|semester|research|class|individual|mini|progress|written|oral|technical|engineering|rough|first|second|project|formal|complete|revised|short|annotated|preliminary|interim|midterm)";
-const NOUN = "(?:projects?|presentations?|papers?|essays?|reports?|proposals?|posters?|portfolios?|prototypes?|demos?|demonstrations?|milestones?|deliverables?|drafts?|memos?|case\\s+(?:stud(?:y|ies)|analys[ei]s)|abstracts?|outlines?|op-?eds?|podcasts?|bibliograph(?:y|ies))";
+/** "3", "#3", "No. 3", "(3)", "3a", "II". Not "25%", "20 points", "5-7 pages" or "8:00". */
+const NUMBER = "(?:\\s*[-(]?\\s*(?:#|no\\.?|number|num\\.?)?\\s*(?:\\d{1,2}[a-d]?|[IVX]{1,4})\\b\\)?(?!\\s*(?:[-–]\\s*\\d+\\s*)?(?:%|points?\\b|pts?\\b|pages?\\b|pp\\b|min(?:ute)?s?\\b|hours?\\b|days?\\b|weeks?\\b|words?\\b|students\\b)|\\s*(?:[/:]\\d|\\.\\d)))?";
+const ADJ = "(?:final|term|group|team|design|critical|course|senior|capstone|semester|research|class|individual|mini|progress|written|oral|technical|engineering|rough|first|second|project|formal|complete|revised|short|annotated|preliminary|interim|midterm)";
+const NOUN = "(?:projects?|presentations?|papers?|essays?|reports?|proposals?|posters?|portfolios?|prototypes?|demos?|demonstrations?|milestones?|deliverables?|drafts?|memos?|case\\s+(?:stud(?:y|ies)|analys[ei]s)|abstracts?|outlines?|op-?eds?|podcasts?|bibliograph(?:y|ies)|design\\s+reviews?(?:\\s*#?\\d\\b)?(?:\\s+(?:slides|package|document))?)";
 const LAB_NOUN = "(?:reports?|write-?ups?|notebooks?|assignments?|memos?|practicals?|worksheets?)";
 const PATTERNS = [
-    ["exam", `(?:(?:comprehensive|cumulative|take-?home|in-?class|unit|evening|written|oral|make-?up)\\s+)*(?:(?:final|semester|mid-?\\s?term)\\s+)?exam(?:ination)?s?\\b${NUMBER}`],
+    ["exam", `(?:(?:comprehensive|cumulative|take-?home|in-?class|unit|evening|written|oral|make-?up)\\s+)*(?:(?:final|semester|mid-?\\s?term)\\s+)?(?:(?:essay|oral|written|lab|practical)\\s+)*exam(?:ination)?s?\\b${NUMBER}`],
     ["exam", `mid-?\\s?terms?\\b(?:\\s+(?:exam(?:ination)?|test)s?\\b)?${NUMBER}`],
     ["exam", `(?:(?:unit|chapter|major)\\s+tests?\\b${NUMBER}|tests?\\s*#?\\s*\\d{1,2}\\b)`],
     // "The final" is an exam only when nothing it could describe follows: not "final report" or "final op-ed".
@@ -17,6 +17,9 @@ const PATTERNS = [
     ["lab", `lab(?:oratory)?\\s+${LAB_NOUN}\\b${NUMBER}`],
     ["lab", `lab(?:oratory)?\\s*#?\\s*\\d{1,2}[a-d]?\\b(?:\\s+${LAB_NOUN}\\b)?`],
     ["project", `(?:${ADJ}\\s+)*${NOUN}\\b(?:\\s+(?:${ADJ}\\s+)*${NOUN}\\b)*${NUMBER}`],
+    ["project", `(?:${ADJ}\\s+)*${NOUN}\\s+assignments?\\b${NUMBER}`], // "Memo assignment"
+    ["project", `(?:milestone|deliverable)\\s*#?\\s*\\d{1,2}\\s*[,:(–—-]\\s*(?:${ADJ}\\s+)*${NOUN}\\b`], // "Milestone 3, prototype demo" is one thing
+    ["project", `(?:${ADJ}\\s+)*${NOUN}\\s*[,:–—-]\\s*(?:(?:first|second|rough|full|complete|final|revised|initial)\\s+)*(?:draft|version|copy|submission|final(?=\\s*(?:$|[^A-Za-z\\s])))\\b`], // "Research paper, full draft"
     ["project", "(?:final|revised|corrected|complete)\\s+(?:version|copy|submission)\\b"],
     ["other", "discussions?\\s*#?\\s*\\d{1,2}\\b"],
     ["other", `(?:discussion\\s+(?:posts?|boards?|repl(?:y|ies)|questions?)|peer\\s+(?:reviews?|evaluations?|assessments?)|reflections?|journal\\s+entr(?:y|ies)|worksheets?|self-?assessments?)\\b${NUMBER}`],
@@ -54,7 +57,7 @@ export function identify(title) {
     const main = things.find((t) => t.kind === kind);
     const type = kind === "exam" && /\bfinals?\b/i.test(title) ? "final" : kind === "lab" && /\bpre-?\s?lab/i.test(title) ? "prelab" : kind;
     const raw = main && /(?:#|\s|[a-z.(-])(\d{1,2}[a-d]?|[IVX]{1,4})\)?$/i.exec(main.text)?.[1];
-    const inside = main && !raw ? /\blab\s*#?\s*(\d{1,2}[a-d]?)\b/i.exec(main.text)?.[1] : undefined; // "Lab 3 report"
+    const inside = main && !raw ? /\b(?:lab|milestone|deliverable)\s*#?\s*(\d{1,2}[a-d]?)\b/i.exec(main.text)?.[1] : undefined; // "Lab 3 report"
     const number = (raw ?? inside)?.toLowerCase() ?? null;
     const rest = main ? title.slice(0, main.at) + " " + (kind === "project" || kind === "other" ? main.text : "") + " " + title.slice(main.end) : title;
     const words = rest.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((w) => w && !FILLER.has(w) && w !== number);

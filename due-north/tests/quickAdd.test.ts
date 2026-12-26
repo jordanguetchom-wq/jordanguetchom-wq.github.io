@@ -18,7 +18,7 @@ test("what kind of work a title is", () => {
     exam: ["Midterm 1", "Exam 2", "Final", "Final exam", "Mid-term exam", "Test 1", "Take-home exam"],
     quiz: ["Quiz 3", "Reading quiz 2", "Syllabus quiz"],
     lab: ["Lab 2 report", "Lab report 2", "Tensile test lab report", "Prelab 4"],
-    project: ["Final project", "Final report", "Project proposal", "Term paper", "Group presentation", "Final presentation", "Final design report"],
+    project: ["Final project", "Final report", "Project proposal", "Term paper", "Group presentation", "Final presentation", "Final design report", "Preliminary design review", "Critical design review"],
     reading: ["Read chapter 3", "Reading: Ch. 4"],
     other: ["Tensile test", "Discussion post 4", "Buy a calculator"],
   };

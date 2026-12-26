@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { clashOf, dueOf } from "../src/match.js";
-import { applyLines, classFor, classInFile, fromBrightspace, fromReading, looksLikeEmail, reviewLines, type Line } from "../src/review.js";
+import { applyLines, classFor, classInFile, fromBrightspace, fromReading, looksLikeEmail, nameFor, reviewLines, type Line } from "../src/review.js";
 import { addCourse, emptyState, removeTask, type State } from "../src/state.js";
 import type { Reading } from "../src/readText.js";
 
@@ -106,4 +106,20 @@ test("a class named in the file: one they have, one they left out, one from an e
   assert.equal(pick("Library Orientation"), "skip");
   assert.equal(pick("PHYS 101 Physics Fall 2026"), "skip");
   assert.equal(pick("ME 3450 Dynamics"), "new");
+});
+
+test("a line added by hand gets a short name", () => {
+  for (const [quote, name] of [
+    ["Lab reports are due one week after the experiment is finished.", "Lab reports"],
+    ["Position statements must be turned in 48 hours before your debate.", "Position statements"],
+    ["Your project must be uploaded by the last Friday of the semester.", "Project"],
+    ["Project 1 is due in mid-February.", "Project 1"],
+    ["Midterm: end of February", "Midterm"],
+    ["Topic approval 2/12", "Topic approval"],
+    ["Wed Feb 17  ·  Beams  ·  Bring laptop", "Beams · Bring laptop"],
+    ["Discussion posts: initial post by Wednesday, two replies by Sunday, every week.", "Discussion posts"],
+    ["Submit the lab report within one week of the lab.", "Submit the lab report within one week of the lab"],
+    ["Everyone brings two printed copies of the outline and one of the bibliography to the library", "Everyone brings two printed copies of the outline and one"],
+    ["2/12", "New item"],
+  ]) assert.equal(nameFor(quote, "2027-01-12"), name, quote);
 });

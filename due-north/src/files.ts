@@ -1,7 +1,7 @@
 // Gets plain text out of whatever file the professor posted: PDF, Word, a saved web page or a text file.
 // Tables come out as rows with a tab between cells, which is what readText expects.
 
-import { readHeader, readHeadings, type Column } from "./readText.js";
+import { readHeader, readHeadings, type Column } from "./columns.js";
 
 export interface PdfText { str: string; transform: number[]; width: number; height: number }
 export type FileKind = "pdf" | "docx" | "calendar" | "old word" | "picture" | "html" | "text";
@@ -11,7 +11,14 @@ export type FileKind = "pdf" | "docx" | "calendar" | "old word" | "picture" | "h
 interface Word { str: string; x: number; end: number }
 interface PageLine { y: number; size: number; words: Word[]; gapBefore: boolean }
 interface Cell { text: string; x0: number; x1: number }
-interface Line { gapBefore: boolean; cells: string[]; /** The table's headings, if this line is in one. */ roles: Column[] | null }
+interface Line {
+  gapBefore: boolean;
+  cells: string[];
+  /** The table's headings, if this line is in one. */
+  roles: Column[] | null;
+  /** Only the end of a name that didn't fit on the line above. */
+  isRest?: boolean;
+}
 
 /** Sort the bits of text on a page into lines, and note where the white space between lines is wider than usual. */
 function linesOf(page: PdfText[]): PageLine[] {
@@ -57,21 +64,35 @@ export function layOut(pages: PdfText[][]): string {
     out.push({ gapBefore: lines[i].gapBefore, cells: heads.map((c) => c.text), roles: null });
     if (!roles) continue;
     // A table. It runs until a line of ordinary text cuts across its columns, even onto the next page.
-    const across = (c: Cell, size: number) => heads.filter((h) => h.x0 > c.x0 + 1 && h.x0 < c.x1 - size).length > 1;
+    const crossed = (c: Cell, size: number) => heads.filter((h) => h.x0 > c.x0 + 1 && h.x0 < c.x1 - size).length;
+    // Crossing one column could just be a wide cell, unless it starts in the first column, which nothing in a table does.
+    const isText = (l: PageLine) => { const cells = cellsOf(l); return cells.some((c) => crossed(c, l.size) > (cells.length === 1 && c.x0 < heads[0].x1 && c.text.split(" ").length > 4 ? 0 : 1)); };
+    /** Two cells that begin where the table's do. After "SPRING BREAK" right across the page, that means it goes on. */
+    const fits = (l: PageLine) => !isText(l) && cellsOf(l).filter((c) => known.some((x) => Math.abs(x - c.x0) < 1.5)).length > 1;
+    const known: number[] = [];
     let end = i + 1;
-    while (end < lines.length && !cellsOf(lines[end]).some((c) => across(c, lines[end].size)) && !headingsIn(lines[end])) end++;
+    for (; end < lines.length && !headingsIn(lines[end]) && (!isText(lines[end]) || lines.slice(end + 1, end + 3).some(fits)); end++) known.push(...cellsOf(lines[end]).map((c) => c.x0));
     const body = lines.slice(i + 1, end), starts = body.flatMap((l) => cellsOf(l).map((c) => c.x0));
     const stops = [...new Set(starts.map(Math.round))].filter((x) => starts.filter((s) => Math.abs(s - x) < 1).length > 1);
     const edges = columnEdges(heads, starts);
-    for (const line of body) out.push({ gapBefore: line.gapBefore, cells: intoColumns(cellsOf(line, stops), edges), roles });
+    let above: Cell | undefined; // what the line before has in the first column
+    for (const line of body) {
+      const cells = cellsOf(line, stops), [first] = cells, isFirst = first.x0 < (edges[1] ?? Infinity);
+      const wordWidth = (first.x1 - first.x0) * first.text.split(" ")[0].length / first.text.length;
+      out.push({ gapBefore: line.gapBefore, cells: intoColumns(cells, edges), roles, isRest: cells.length === 1 && isFirst && !!above && above.x1 + wordWidth + line.size * 0.25 > edges[1] });
+      above = isFirst ? first : undefined;
+    }
     i = end - 1;
   }
   return joinWrapped(out).map((l, i) => (l.gapBefore && i ? "\n" : "") + l.cells.join("\t")).join("\n");
 }
 
-const FULL_DATE = /^(?:[A-Za-z]{1,9}\.?,?\s+)?(?:\d{1,2}\/\d{1,2}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*\d|\d{1,2}[ -](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/i;
+/** "1/22", "Fri Jan 22", "Week 2 (Jan 22)" */
+const FULL_DATE = /^(?:(?:week|wk)\b\.?\s*(?:of|#?\d{1,2}(?!\/))?\s*[:,(–-]*\s*|[A-Za-z]{1,9}\.?,?\s+)?(?:\d{1,2}\/\d{1,2}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*\d|\d{1,2}[ -](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/i;
 
 const JUST_WEEKDAY = /^(?:(?:sun|mon|tue|wed|thu|fri|sat)[a-z]*\.?|M|Tu?|W|Th|R|F|Sa|Su),?$/i;
+/** On a line of its own between two numbered weeks, this is a row, not the rest of the one above. */
+const BREAK = /^\W*(?:spring|winter)\s+(?:break|recess)\b/i;
 const WEEK_NUMBER = /^(?:week|wk\.?|module|session|class|lecture)?\s*#?\d{1,2}\b(?!\s*[/–-]\s*\d)/i;
 
 /** A table cell can wrap onto several lines. Put each table row back on one. */
@@ -88,7 +109,7 @@ function joinWrapped(lines: Line[]): Line[] {
     if (before && keys(before).some((k, i) => key[i] && /(?:[-–,&]|\b(?:to|and))$/.test(k))) return false; // "1/11 –" goes on
     if (has("date")) return key.some((k, i) => (JUST_WEEKDAY.test(k) ? dayFirst : FULL_DATE.test(k) && !(dayFirst && before && JUST_WEEKDAY.test(keys(before)[i] ?? "")))); // "Tue" over "1/12" is one date
     if (has("day")) return key.some((k) => FULL_DATE.test(k)) || (has("week") && !!key[0]) || key.filter((k) => /^\d{1,2}(?!\S)/.test(k)).length > 1;
-    return numbered ? WEEK_NUMBER.test(key[0]) : !!key[0];
+    return numbered ? WEEK_NUMBER.test(key[0]) : !!key[0] && !(line.isRest && before);
   };
   /** In each table, does the date column start with a weekday on a line of its own? */
   const dayFirst = new Map<Column[], boolean>();
@@ -101,6 +122,12 @@ function joinWrapped(lines: Line[]): Line[] {
     if (!chunk[0].roles) { out.push(...chunk); continue; }
     const numbered = chunk.some((l) => WEEK_NUMBER.test(keys(l)[0]));
     const isStart = chunk.map((l, n) => starts(l, chunk[n - 1], numbered, dayFirst.get(l.roles!) ?? false));
+    chunk.forEach((l, n) => {
+      const at = l.cells.findIndex((c) => BREAK.test(c));
+      if (numbered && at >= 0 && l.cells.filter(Boolean).length === 1 && isStart[n + 1] && chunk[n - 1]?.cells[at] && chunk[n + 1].cells[at]) isStart[n] = true;
+    });
+    // Dates in a form it doesn't know. A row still starts wherever there's one.
+    if (!isStart.some(Boolean)) chunk.forEach((l, n) => { isStart[n] = !!keys(l)[0] && !/\([^)]*$/.test(n ? keys(chunk[n - 1])[0] : ""); });
     const single = chunk[0].gapBefore && isStart.filter(Boolean).length <= 1; // set apart by white space, so it's all one row
     let row: Line | null = null;
     for (const [n, line] of chunk.entries()) {

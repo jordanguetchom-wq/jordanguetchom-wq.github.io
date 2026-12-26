@@ -7,7 +7,7 @@ const NOT_A_PART = /\blate\b|penalt|deduct|below|above|at least|minimum|curve|pe
 
 function tidy(text: string): string {
   return text.replace(/\([^)]*\)?/g, " ").replace(/^.*[:.!?]\s+(?=\S)/, "").replace(/^.*\b(?:made\s+up\s+of|consists?\s+of|based\s+on|comes?\s+from|determined\s+by|includes?)\s+/i, "").replace(/^(?:[\s•*–—,;:.\d)-]+|and\s+|the\s+|an?\s+|plus\s+|(?:two|three|four|five|six|seven|eight|nine|ten)\s+)+/i, "")
-    .replace(/[\s:.=–—(@,;-]+$/, "").replace(/\s+(?:is|are|will be)?\s*(?:worth|count(?:s|ing)?(?: for)?|makes? up)$/i, "").replace(/\s+/g, " ").trim();
+    .replace(/[\s:.=–—(@,;-]+$/, "").replace(/\s+(?:is|are|will be)?\s*(?:worth|count(?:s|ing)?(?: for)?|makes? up|for)$/i, "").replace(/\s+/g, " ").trim();
 }
 
 /** `rows` are whole lines or sentences, with tabs between table cells. */
@@ -23,7 +23,7 @@ export function findWeights(rows: string[]): Weight[] {
   for (const row of rows) {
     const line = row.replace(/\([^()]*\beach\b[^()]*\)/gi, " "), found = [...line.matchAll(PERCENT)];
     // "Homework (20%), Quizzes (10%)" on one line: take it apart at the commas.
-    const parts = found.length > 1 ? line.split(/[,;•]|\s+and\s+(?=[A-Z])/).filter((p) => [...p.matchAll(PERCENT)].length === 1) : found.length ? [line] : [];
+    const parts = found.length > 1 ? line.split(/[,;•]|(?<=%\)?)\s+and\s+|\s+and\s+(?=[A-Z])/).filter((p) => [...p.matchAll(PERCENT)].length === 1) : found.length ? [line] : [];
     for (const part of parts) {
       const m = [...part.matchAll(PERCENT)].at(-1)!, before = part.slice(0, m.index), after = part.slice(m.index! + m[0].length);
       add(/[a-z]{2}/i.test(tidy(before)) ? before : after, +m[1]);

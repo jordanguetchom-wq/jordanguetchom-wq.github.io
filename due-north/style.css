@@ -173,7 +173,7 @@ h2.class.big::before { width: 18px; height: 18px; }
 .welcome > div, .welcome { gap: 22px !important; }
 .welcome h1 { font-size: clamp(38px, 9vw, 68px); line-height: 0.98; letter-spacing: -0.03em; }
 .doors { display: grid; border-top: 4px solid var(--ink); }
-.doors button { display: grid; justify-items: start; gap: 4px; width: 100%; padding: 18px 40px 18px 0; border: 0; border-bottom: 1px solid var(--line); position: relative; font-weight: 400; text-align: left; }
+.doors button { display: grid; justify-content: start; justify-items: start; gap: 4px; width: 100%; padding: 18px 40px 18px 0; border: 0; border-bottom: 1px solid var(--line); position: relative; font-weight: 400; text-align: left; }
 .doors b { font-size: 22px; font-stretch: 112%; font-weight: 800; }
 .doors button::after { content: ""; position: absolute; right: 8px; top: 50%; width: 12px; height: 12px; border: solid; border-width: 3px 3px 0 0; transform: translateY(-50%) rotate(45deg); }
 

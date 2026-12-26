@@ -4,12 +4,11 @@ import { readBrightspace } from "../brightspace.js";
 import { sayDay, sayWhen } from "../days.js";
 import { fileText } from "../files.js";
 import { newId } from "../match.js";
-import { readQuick } from "../quickAdd.js";
 import { readText } from "../readText.js";
-import { applyLines, classFor, classInFile, fromBrightspace, fromReading, isOldClass, looksLikeEmail, reviewLines } from "../review.js";
+import { applyLines, classFor, classInFile, fromBrightspace, fromReading, isOldClass, looksLikeEmail, nameFor, reviewLines } from "../review.js";
 import { addCourse, emptyState } from "../state.js";
 import { kindOf } from "../things.js";
-import { Choice, ClassSelect, ClassTag, Dialog, Field, FROM, WhenInput, plural } from "./parts.js";
+import { Choice, ClassSelect, ClassTag, DayInput, Dialog, Field, FROM, WhenInput, plural } from "./parts.js";
 import { change, useApp } from "./store.js";
 const open = (text, where) => (/^\ufeff?\s*BEGIN:VCALENDAR/i.test(text) ? { kind: "brightspace", where, ...readBrightspace(text) } : { kind: looksLikeEmail(text) ? "email" : "syllabus", where, text });
 export function AddSheet({ files, onClose }) {
@@ -84,7 +83,7 @@ function Review({ found, more, onDone, onClose, onBack, leaving, onStay }) {
     // Real work never gets mixed into the made-up semester.
     const [base] = useState(() => (app.state.sample ? emptyState(today) : app.state));
     const isCalendar = found.kind === "brightspace";
-    const [kind, setKind] = useState(found.kind), [inYear, setInYear] = useState(), [saidYear, setSaidYear] = useState(false);
+    const [kind, setKind] = useState(found.kind), [inYear, setInYear] = useState(), [saidYear, setSaidYear] = useState(false), [weekOne, setWeekOne] = useState();
     const labels = useMemo(() => (isCalendar ? [...new Set(found.items.map((i) => i.course ?? ""))] : [""]), []);
     const [guess] = useState(() => (isCalendar ? {} : classFor(found.text, base.courses)));
     const [name, setName] = useState(guess.name ?? "");
@@ -109,7 +108,9 @@ function Review({ found, more, onDone, onClose, onBack, leaving, onStay }) {
         }
         return { draft, ids };
     }, [picks, name]);
-    const reading = useMemo(() => (isCalendar ? null : readText(found.text, { kind: kind, today, term: base.term, year: inYear })), [kind, inYear]);
+    const reading = useMemo(() => (isCalendar ? null : readText(found.text, { kind: kind, today, term: base.term, year: inYear, weekOne })), [kind, inYear, weekOne]);
+    /** Everything was read again, so what was ticked or edited may not be there any more. */
+    const startOver = () => { setTicks({}); setEdits({}); setExtra([]); };
     const lines = useMemo(() => {
         const course = ids[""] || null;
         const all = isCalendar ? fromBrightspace(found.items, (l) => ids[l ?? ""] || null) : fromReading(reading, course, kind, found.where);
@@ -149,12 +150,12 @@ function Review({ found, more, onDone, onClose, onBack, leaving, onStay }) {
     const tick = (id, more) => setTicks((t) => ({ ...t, [id]: { ...t[id], ...more } }));
     const unused = reading?.unused.filter((u) => !extra.some((x) => x.from.day === u.day && x.from.quote === u.quote)) ?? [];
     const place = (u) => {
-        const quick = readQuick(u.quote, { today, term: null, courses: [] });
+        const title = nameFor(u.quote, today);
         setEditing(`line-${(isCalendar ? 0 : reading.found.length) + extra.length}`);
-        setExtra([...extra, { from: u, made: { sure: true, checks: [], items: [{ title: quick.title.slice(0, 60) || "New item", kind: kindOf(quick.title), course: null, due: u.day, from: kind, where: found.where, quote: u.quote }] } }]);
+        setExtra([...extra, { from: u, made: { sure: true, checks: [], items: [{ title, kind: kindOf(title), course: null, due: u.day, from: kind, where: found.where, quote: u.quote }] } }]);
     };
     const showUnused = (list) => h("ul", { class: "unused" }, list.map((u, i) => h("li", { key: i },
-        h("b", null, sayDay(u.day, year)),
+        h("b", null, u.day ? sayDay(u.day, year) : "No date"),
         h("blockquote", null, u.quote),
         h("button", { onClick: () => place(u) }, "Add it"))));
     return (h(Dialog, { title: found.where ?? `Pasted ${kind}`, wide: true, hold: true, onClose: onClose, foot: leaving
@@ -176,11 +177,19 @@ function Review({ found, more, onDone, onClose, onBack, leaving, onStay }) {
                 h("input", { type: "text", value: name, placeholder: "ME 310 Thermodynamics", onChange: (e) => setName(e.currentTarget.value) })),
             h("div", { class: "field" },
                 h("span", null, "This is"),
-                h(Choice, { label: "This is", value: kind, options: [["syllabus", "A syllabus"], ["email", "An email"]], onPick: (k) => { setKind(k); setTicks({}); setEdits({}); setExtra([]); } })),
+                h(Choice, { label: "This is", value: kind, options: [["syllabus", "A syllabus"], ["email", "An email"]], onPick: (k) => { setKind(k); startOver(); } })),
             (kind === "syllabus") && h(Field, { label: "Dates are in" },
-                h("select", { value: inYear ?? "", onChange: (e) => { setInYear(e.currentTarget.value ? +e.currentTarget.value : undefined); setSaidYear(true); setTicks({}); setEdits({}); setExtra([]); } },
+                h("select", { value: inYear ?? "", onChange: (e) => { setInYear(e.currentTarget.value ? +e.currentTarget.value : undefined); setSaidYear(true); setWeekOne(undefined); startOver(); } },
                     h("option", { value: "" }, "Work it out"),
-                    [-2, -1, 0, 1].map((n) => +base.term.start.slice(0, 4) + n).map((y) => h("option", { key: y, value: y }, y)))))),
+                    [-2, -1, 0, 1].map((n) => +base.term.start.slice(0, 4) + n).map((y) => h("option", { key: y, value: y }, y)))),
+            reading?.weekOne && h("div", { class: "field" },
+                h("span", null, "Week 1 is the week of"),
+                h(DayInput, { label: "Week 1 is the week of", value: reading.weekOne, onPick: (d) => { if (d) {
+                        setWeekOne(d);
+                        startOver();
+                    } } })))),
+        reading?.weekOne && h("p", { class: "notice" },
+            h("span", null, "Some of this only gives a week number, so those dates are counted from the week above. Check that it's right. If there's a break week it doesn't mention, dates after it could be a week early.")),
         asking && h("p", { class: "notice bad" },
             h("span", null, "Which class is this from? Pick it above, so it changes the right one.")),
         reading?.warning && !saidYear && h("p", { class: "notice bad" },
@@ -188,7 +197,7 @@ function Review({ found, more, onDone, onClose, onBack, leaving, onStay }) {
         !lines.length && isCalendar && h("p", { class: "empty" }, found.items.length ? "Every class in this file is set to Leave out." : "Nothing in this file has a deadline yet."),
         !lines.length && !isCalendar && h("p", { class: "empty" },
             "No deadlines found in this. ",
-            unused.length ? "It did see some dates, listed below." : "If it has some, try pasting just the schedule."),
+            unused.length ? "It did see something, listed below." : "If it has some, try pasting just the schedule."),
         isCalendar && found.opensOnly > 0 && h("p", { class: "grey" },
             "Left out ",
             plural(found.opensOnly, "thing"),
@@ -234,7 +243,7 @@ function Review({ found, more, onDone, onClose, onBack, leaving, onStay }) {
                     w.percent,
                     "%"))))),
         unused.some((u) => !u.aside) && h("section", { class: "group" },
-            h("h3", null, "Dates it couldn't place"),
+            h("h3", null, "What it couldn't place"),
             h("p", { class: "grey" }, "Have a look, in case one of them matters."),
             showUnused(unused.filter((u) => !u.aside))),
         unused.some((u) => u.aside) && h("section", { class: "group" },

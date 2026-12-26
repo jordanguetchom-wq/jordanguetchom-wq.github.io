@@ -5,13 +5,12 @@ import { readBrightspace, type BrightspaceItem } from "../brightspace.js";
 import { sayDay, sayWhen, type Day, type When } from "../days.js";
 import { fileText } from "../files.js";
 import { newId } from "../match.js";
-import { readQuick } from "../quickAdd.js";
 import { readText, type Unused } from "../readText.js";
-import { applyLines, classFor, classInFile, fromBrightspace, fromReading, isOldClass, looksLikeEmail, reviewLines, type Candidate, type Group, type Line } from "../review.js";
+import { applyLines, classFor, classInFile, fromBrightspace, fromReading, isOldClass, looksLikeEmail, nameFor, reviewLines, type Candidate, type Group, type Line } from "../review.js";
 import { addCourse, emptyState, type State } from "../state.js";
 import { kindOf } from "../things.js";
 import type { Course } from "../types.js";
-import { Choice, ClassSelect, ClassTag, Dialog, Field, FROM, WhenInput, plural } from "./parts.js";
+import { Choice, ClassSelect, ClassTag, DayInput, Dialog, Field, FROM, WhenInput, plural } from "./parts.js";
 import { change, useApp } from "./store.js";
 
 type Found = { kind: "brightspace"; where?: string; items: BrightspaceItem[]; opensOnly: number } | { kind: "syllabus" | "email"; where?: string; text: string };
@@ -76,7 +75,7 @@ function Review({ found, more, onDone, onClose, onBack, leaving, onStay }: { fou
   // Real work never gets mixed into the made-up semester.
   const [base] = useState<State>(() => (app.state.sample ? emptyState(today) : app.state));
   const isCalendar = found.kind === "brightspace";
-  const [kind, setKind] = useState(found.kind), [inYear, setInYear] = useState<number | undefined>(), [saidYear, setSaidYear] = useState(false);
+  const [kind, setKind] = useState(found.kind), [inYear, setInYear] = useState<number | undefined>(), [saidYear, setSaidYear] = useState(false), [weekOne, setWeekOne] = useState<Day | undefined>();
   const labels = useMemo(() => (isCalendar ? [...new Set(found.items.map((i) => i.course ?? ""))] : [""]), []);
   const [guess] = useState(() => (isCalendar ? {} : classFor(found.text, base.courses)));
   const [name, setName] = useState(guess.name ?? "");
@@ -100,7 +99,9 @@ function Review({ found, more, onDone, onClose, onBack, leaving, onStay }: { fou
     return { draft, ids };
   }, [picks, name]);
 
-  const reading = useMemo(() => (isCalendar ? null : readText(found.text, { kind: kind as "syllabus" | "email", today, term: base.term, year: inYear })), [kind, inYear]);
+  const reading = useMemo(() => (isCalendar ? null : readText(found.text, { kind: kind as "syllabus" | "email", today, term: base.term, year: inYear, weekOne })), [kind, inYear, weekOne]);
+  /** Everything was read again, so what was ticked or edited may not be there any more. */
+  const startOver = () => { setTicks({}); setEdits({}); setExtra([]); };
   const lines = useMemo(() => {
     const course = ids[""] || null;
     const all: Candidate[] = isCalendar ? fromBrightspace(found.items, (l) => ids[l ?? ""] || null) : fromReading(reading!, course, kind, found.where);
@@ -141,11 +142,11 @@ function Review({ found, more, onDone, onClose, onBack, leaving, onStay }: { fou
   const tick = (id: string, more: Partial<Pick<Line, "on" | "answer">>) => setTicks((t) => ({ ...t, [id]: { ...t[id], ...more } }));
   const unused = reading?.unused.filter((u) => !extra.some((x) => x.from.day === u.day && x.from.quote === u.quote)) ?? [];
   const place = (u: Unused) => {
-    const quick = readQuick(u.quote, { today, term: null, courses: [] });
+    const title = nameFor(u.quote, today);
     setEditing(`line-${(isCalendar ? 0 : reading!.found.length) + extra.length}`);
-    setExtra([...extra, { from: u, made: { sure: true, checks: [], items: [{ title: quick.title.slice(0, 60) || "New item", kind: kindOf(quick.title), course: null, due: u.day, from: kind, where: found.where, quote: u.quote }] } }]);
+    setExtra([...extra, { from: u, made: { sure: true, checks: [], items: [{ title, kind: kindOf(title), course: null, due: u.day, from: kind, where: found.where, quote: u.quote }] } }]);
   };
-  const showUnused = (list: Unused[]) => <ul class="unused">{list.map((u, i) => <li key={i}><b>{sayDay(u.day, year)}</b><blockquote>{u.quote}</blockquote><button onClick={() => place(u)}>Add it</button></li>)}</ul>;
+  const showUnused = (list: Unused[]) => <ul class="unused">{list.map((u, i) => <li key={i}><b>{u.day ? sayDay(u.day, year) : "No date"}</b><blockquote>{u.quote}</blockquote><button onClick={() => place(u)}>Add it</button></li>)}</ul>;
 
   return (
     <Dialog title={found.where ?? `Pasted ${kind}`} wide hold onClose={onClose} foot={leaving
@@ -156,14 +157,16 @@ function Review({ found, more, onDone, onClose, onBack, leaving, onStay }: { fou
         <div class="grid">
           <Field label="Class"><ClassSelect courses={base.courses} value={picks[""]} more={[["new", "New class"], ...(asking ? [["ask", "Pick one"] as [string, string]] : [])]} onPick={(v) => setPicks({ "": v })} /></Field>
           {picks[""] === "new" && <Field label="Its name"><input type="text" value={name} placeholder="ME 310 Thermodynamics" onChange={(e) => setName(e.currentTarget.value)} /></Field>}
-          <div class="field"><span>This is</span><Choice label="This is" value={kind} options={[["syllabus", "A syllabus"], ["email", "An email"]] as const} onPick={(k) => { setKind(k); setTicks({}); setEdits({}); setExtra([]); }} /></div>
-          {(kind === "syllabus") && <Field label="Dates are in"><select value={inYear ?? ""} onChange={(e) => { setInYear(e.currentTarget.value ? +e.currentTarget.value : undefined); setSaidYear(true); setTicks({}); setEdits({}); setExtra([]); }}><option value="">Work it out</option>{[-2, -1, 0, 1].map((n) => +base.term.start.slice(0, 4) + n).map((y) => <option key={y} value={y}>{y}</option>)}</select></Field>}
+          <div class="field"><span>This is</span><Choice label="This is" value={kind} options={[["syllabus", "A syllabus"], ["email", "An email"]] as const} onPick={(k) => { setKind(k); startOver(); }} /></div>
+          {(kind === "syllabus") && <Field label="Dates are in"><select value={inYear ?? ""} onChange={(e) => { setInYear(e.currentTarget.value ? +e.currentTarget.value : undefined); setSaidYear(true); setWeekOne(undefined); startOver(); }}><option value="">Work it out</option>{[-2, -1, 0, 1].map((n) => +base.term.start.slice(0, 4) + n).map((y) => <option key={y} value={y}>{y}</option>)}</select></Field>}
+          {reading?.weekOne && <div class="field"><span>Week 1 is the week of</span><DayInput label="Week 1 is the week of" value={reading.weekOne} onPick={(d) => { if (d) { setWeekOne(d); startOver(); } }} /></div>}
         </div>
       )}
+      {reading?.weekOne && <p class="notice"><span>Some of this only gives a week number, so those dates are counted from the week above. Check that it's right. If there's a break week it doesn't mention, dates after it could be a week early.</span></p>}
       {asking && <p class="notice bad"><span>Which class is this from? Pick it above, so it changes the right one.</span></p>}
       {reading?.warning && !saidYear && <p class="notice bad"><span>{reading.warning}</span></p>}
       {!lines.length && isCalendar && <p class="empty">{found.items.length ? "Every class in this file is set to Leave out." : "Nothing in this file has a deadline yet."}</p>}
-      {!lines.length && !isCalendar && <p class="empty">No deadlines found in this. {unused.length ? "It did see some dates, listed below." : "If it has some, try pasting just the schedule."}</p>}
+      {!lines.length && !isCalendar && <p class="empty">No deadlines found in this. {unused.length ? "It did see something, listed below." : "If it has some, try pasting just the schedule."}</p>}
       {isCalendar && found.opensOnly > 0 && <p class="grey">Left out {plural(found.opensOnly, "thing")} that only {found.opensOnly === 1 ? "says when it opens" : "say when they open"}.</p>}
 
       {(Object.keys(GROUPS) as Group[]).map((g) => {
@@ -181,7 +184,7 @@ function Review({ found, more, onDone, onClose, onBack, leaving, onStay }: { fou
         <label class="check"><input type="checkbox" checked={useWeights} disabled={!course} onChange={(e) => setWants(e.currentTarget.checked)} /><span>{course ? `Use these in the grade calculator${hasGrades ? ", in place of what's there now" : ""}` : "Pick a class above to use these in the grade calculator"}</span></label>
         <p class="weights">{weights.map((w) => <span key={w.name}>{w.name} <b>{w.percent}%</b></span>)}</p></section>}
 
-      {unused.some((u) => !u.aside) && <section class="group"><h3>Dates it couldn't place</h3><p class="grey">Have a look, in case one of them matters.</p>{showUnused(unused.filter((u) => !u.aside))}</section>}
+      {unused.some((u) => !u.aside) && <section class="group"><h3>What it couldn't place</h3><p class="grey">Have a look, in case one of them matters.</p>{showUnused(unused.filter((u) => !u.aside))}</section>}
       {unused.some((u) => u.aside) && <section class="group"><button class="link" aria-expanded={asides} onClick={() => setAsides(!asides)}>{asides ? "Hide" : "Show"} {plural(unused.filter((u) => u.aside).length, "date")} it skipped, like class days and days off</button>{asides && showUnused(unused.filter((u) => u.aside))}</section>}
     </Dialog>
   );

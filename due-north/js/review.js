@@ -3,10 +3,17 @@
 import { listDay } from "./days.js";
 import { tidyCourseName } from "./brightspace.js";
 import { applyChange, dueOf, goneFrom, planImport } from "./match.js";
-import { courseCode, findCourse } from "./quickAdd.js";
+import { courseCode, findCourse, readQuick, tidyTitle } from "./quickAdd.js";
 import { removeTask } from "./state.js";
 import { kindOf } from "./things.js";
 const ORDER = ["different", "new", "unsure", "past", "gone", "same", "ignored"];
+/** What to call a line that's added by hand: its first words, up to where it says when. */
+export function nameFor(quote, today) {
+    const { title } = readQuick(quote, { today, term: null, courses: [] }), start = title.split(/\s+(?:is|are|will\s+be|must\s+be|should\s+be|due)\b|:\s/i)[0];
+    const name = tidyTitle((start.length > 2 ? start : title).replace(/^[\s·]+/, "")).replace(/^(?:your|our)\s+(?=\S)/i, "").replace(/\.$/, "");
+    const short = name.length > 60 ? name.slice(0, 60).replace(/\s+\S*$/, "") : name;
+    return short ? short[0].toUpperCase() + short.slice(1) : "New item";
+}
 /** `courseFor` gives the class for a name in the file, null for none, or "skip" to leave its items out. */
 export function fromBrightspace(items, courseFor) {
     return items.flatMap((i) => {
