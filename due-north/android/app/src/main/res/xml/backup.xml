@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- If the phone backs up to the person's own Google account, or moves to a new phone, this is what goes along. -->
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="file" path="due-north.json" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="due-north.json" />
+    </device-transfer>
+</data-extraction-rules>

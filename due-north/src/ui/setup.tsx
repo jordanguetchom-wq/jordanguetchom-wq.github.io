@@ -26,7 +26,7 @@ export function Welcome() {
         <InstallTip />
         <a class="button strong wide" href="#setup">Set up my classes</a>
         <button class="wide" onClick={() => change(() => sampleState(today))}>Look around first</button>
-        <p class="small">No account needed. Everything stays on this {phone ? "phone" : "device"}.</p>
+        <p class="small">No account needed. Everything {phone ? "is kept on this phone" : "stays on this device"}.</p>
       </div>
     </div>
   );

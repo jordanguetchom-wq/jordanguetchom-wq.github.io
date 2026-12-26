@@ -1,0 +1,11 @@
+.gradle/
+.idea/
+.kotlin/
+build/
+local.properties
+*.iml
+
+# The key that signs the app. Anyone who has it can make an update that phones accept as this app.
+key.properties
+*.jks
+*.keystore

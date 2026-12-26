@@ -41,7 +41,7 @@ export function SettingsScreen({ open }: { open: Open }) {
         <p><button disabled={!state.tasks.some((t) => !t.done && dueOf(t))} onClick={() => setReminders(true)}>Send to my calendar</button></p></section>
 
       <section class="group"><h2>Backup</h2>
-        <p>Everything lives {phone ? "on this phone" : "in this browser, on this device"}. A backup file keeps it safe and moves it to your other devices.{state.lastBackup && ` Last saved ${sayDay(state.lastBackup, year)}.`}</p>
+        <p>Everything is kept {phone ? "on this phone, and in its Google backup if you have that on" : "in this browser, on this device"}. A backup file keeps it safe and moves it to your other devices.{state.lastBackup && ` Last saved ${sayDay(state.lastBackup, year)}.`}</p>
         <p class="buttons"><button onClick={async () => { if (await saveFile(`due-north-backup-${today}.json`, toBackup(state, today), "application/json")) change((s) => ({ ...s, lastBackup: today })); }}>Save a backup</button>
           <label class="button">Open a backup<input type="file" onChange={(e) => { void load(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} /></label></p>
         {problem && <p class="notice bad" role="alert"><span>{problem}</span></p>}</section>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Due North</string>
+    <string name="due_dates">Due dates</string>
+    <string name="other_reminders">Study days and Sundays</string>
+    <string name="mark_done">Mark as done</string>
+</resources>

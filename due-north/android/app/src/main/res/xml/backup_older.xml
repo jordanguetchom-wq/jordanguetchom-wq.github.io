@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same as backup.xml, the way Android 11 and older want it. -->
+<full-backup-content>
+    <include domain="file" path="due-north.json" requireFlags="clientSideEncryption" />
+    <include domain="file" path="due-north.json" requireFlags="deviceToDeviceTransfer" />
+</full-backup-content>
