@@ -27,6 +27,9 @@ export const weekday = (d: Day): number => new Date(toMs(d)).getUTCDay();
 export const mondayOf = (d: Day): Day => addDays(d, -((weekday(d) + 6) % 7));
 export const today = (now = new Date()): Day => `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 
+/** This minute: "2027-01-15T09:05". */
+export const nowIs = (now = new Date()): When => `${today(now)}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
 export const dayOf = (w: When): Day => w.slice(0, 10);
 export const timeOf = (w: When): string | null => (w.length > 10 ? w.slice(11, 16) : null);
 export const when = (day: Day, time: string | null | undefined): When => (time ? `${day}T${time}` : day);

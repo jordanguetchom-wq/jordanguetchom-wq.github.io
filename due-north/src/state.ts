@@ -5,7 +5,7 @@ import { SCALE } from "./grades.js";
 import { tidyCourseName } from "./brightspace.js";
 import { dueOf, newId, sameThing } from "./match.js";
 import { pickClass } from "./sameClass.js";
-import type { Category, Course, From, GradeBook, Grip, Kind, Plan, Source, Task } from "./types.js";
+import type { Category, Course, From, GradeBook, Grip, Kind, Plan, Reminders, Source, Task } from "./types.js";
 
 export interface Term { name: string; start: Day; end: Day }
 export interface State {
@@ -20,9 +20,14 @@ export interface State {
   deleted: Record<string, number>;
   lastBrightspace: Day | null;
   lastBackup: Day | null;
+  reminders: Reminders;
   /** True while the made-up semester is loaded. */
   sample: boolean;
 }
+
+export const USUAL_REMINDERS: Reminders = { evening: "19:00", hours: 3, study: "16:00", weekly: "17:00" };
+/** The choices for how long before something is due. 0 is off. */
+export const REMINDER_HOURS: readonly number[] = [0, 1, 2, 3, 6, 12];
 
 /** How many colours there are for classes. */
 export const COLOURS = 8;
@@ -37,7 +42,7 @@ export function guessTerm(today: Day): Term {
   return { name: `Fall ${year}`, start: monday(year, 8, 22), end: friday(year, 12, 8) };
 }
 
-export const emptyState = (today: Day): State => ({ version: 1, term: guessTerm(today), courses: [], tasks: [], plans: [], ignored: [], deleted: {}, lastBrightspace: null, lastBackup: null, sample: false });
+export const emptyState = (today: Day): State => ({ version: 1, term: guessTerm(today), courses: [], tasks: [], plans: [], ignored: [], deleted: {}, lastBrightspace: null, lastBackup: null, reminders: USUAL_REMINDERS, sample: false });
 export const blankGrades = (): GradeBook => ({ categories: [], scale: SCALE.map(([letter, from]) => [letter, from]), target: "A" });
 export const isEmpty = (s: State): boolean => !s.courses.length && !s.tasks.length;
 
@@ -117,6 +122,12 @@ function readGrades(v: unknown): GradeBook {
   };
 }
 
+function readReminders(v: unknown): Reminders {
+  if (!isObject(v)) return USUAL_REMINDERS;
+  const time = (key: "evening" | "study" | "weekly") => (v[key] === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(text(v[key])) ? (v[key] as string | null) : USUAL_REMINDERS[key]);
+  return { evening: time("evening"), hours: oneOf(v.hours, REMINDER_HOURS, USUAL_REMINDERS.hours), study: time("study"), weekly: time("weekly") };
+}
+
 export function readState(raw: unknown, today: Day): State {
   const blank = emptyState(today);
   if (!isObject(raw)) return blank;
@@ -138,7 +149,7 @@ export function readState(raw: unknown, today: Day): State {
     term: start && end && start < end ? { name: text(term.name), start, end } : blank.term,
     ignored: strings(raw.ignored),
     deleted: isObject(raw.deleted) ? Object.fromEntries(Object.entries(raw.deleted).filter((e): e is [string, number] => typeof e[1] === "number")) : {},
-    lastBrightspace: readDay(raw.lastBrightspace), lastBackup: readDay(raw.lastBackup), sample: raw.sample === true,
+    lastBrightspace: readDay(raw.lastBrightspace), lastBackup: readDay(raw.lastBackup), reminders: readReminders(raw.reminders), sample: raw.sample === true,
   };
 }
 

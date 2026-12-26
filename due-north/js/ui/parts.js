@@ -2,6 +2,7 @@
 import { h, useEffect, useRef, useState } from "../../vendor/preact.js";
 import { timeOf, dayOf, when } from "../days.js";
 import { ICONS } from "./icons.js";
+import { phone, tint } from "./phone.js";
 import { hush, useApp } from "./store.js";
 export const FROM = { brightspace: "Brightspace", syllabus: "Syllabus", email: "Email", you: "Typed in" };
 export const KIND = { homework: "Homework", quiz: "Quiz", exam: "Exam", project: "Project or paper", lab: "Lab", reading: "Reading", other: "Something else" };
@@ -44,9 +45,10 @@ export function Dialog(p) {
         const d = box.current, show = () => { if (d.isConnected && !d.open)
             d.showModal(); };
         show();
+        tint();
         // Pressing Back or Escape twice can make the browser close it without asking. If it's still needed, it comes back.
         d.addEventListener("close", show);
-        return () => { d.removeEventListener("close", show); d.close(); };
+        return () => { d.removeEventListener("close", show); d.close(); tint(); };
     }, []);
     return (h("dialog", { ref: box, class: p.wide ? "wide" : "", style: colourOf(p.course), "aria-label": p.title, onCancel: (e) => { e.preventDefault(); (p.onBack ?? p.onClose)(); }, onPointerDown: (e) => { pressed.current = e.target; }, onClick: (e) => { if (e.target === box.current && pressed.current === box.current && !p.hold)
             p.onClose(); } },
@@ -123,7 +125,7 @@ export function ClassSelect({ courses, value, onPick, none = "No class", label =
 /** Ticks something off. It fills in first, and the row leaves a moment later, so it's clear what happened. */
 export function Tick({ done, onClick, name, words }) {
     const [filled, setFilled] = useState(false), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const press = () => { if (done || still)
+    const press = () => { phone?.tap(); if (done || still)
         return onClick(); if (filled)
         return; setFilled(true); setTimeout(() => { setFilled(false); onClick(); }, 380); };
     return (h("button", { class: `${words ? "finish" : "tick"}${filled ? " filled" : ""}`, "aria-label": done ? `Mark ${name} as not done` : `Mark ${name} as done`, "aria-pressed": done, onClick: press },

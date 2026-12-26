@@ -1,4 +1,4 @@
-// The first run: a welcome, then which classes, then where the due dates are.
+// The first run: a welcome, then which classes, then where the due dates are. The phone app also asks about reminders.
 
 import { h, Fragment, useState } from "../../vendor/preact.js";
 import { weekSoFar } from "../list.js";
@@ -9,6 +9,8 @@ import type { AddView } from "./add.js";
 import type { Open } from "./app.js";
 import type { IconName } from "./icons.js";
 import { InstallTip } from "./install.js";
+import { phone } from "./phone.js";
+import { TurnOn } from "./reminders.js";
 import { Icon, Tile, colourNumber, colourOf, plural } from "./parts.js";
 import { Scene } from "./scene.js";
 import { change, useApp } from "./store.js";
@@ -24,18 +26,18 @@ export function Welcome() {
         <InstallTip />
         <a class="button strong wide" href="#setup">Set up my classes</a>
         <button class="wide" onClick={() => change(() => sampleState(today))}>Look around first</button>
-        <p class="small">No account needed. Everything stays on this device.</p>
+        <p class="small">No account needed. Everything stays on this {phone ? "phone" : "device"}.</p>
       </div>
     </div>
   );
 }
 
 export function Setup({ open, id }: { open: Open; id: string | null }) {
-  const step = id === "dates" ? 2 : 1;
+  const step = id === "reminders" ? 3 : id === "dates" ? 2 : 1, [last] = useState(() => (phone?.reminders() === "ask" || step === 3 ? 3 : 2));
   return (
     <div class="setup">
-      <header><a class="round" href={step === 1 ? "#home" : "#setup"} aria-label="Back"><Icon name="caret-left-bold" /></a><p class="steps" role="img" aria-label={`Step ${step} of 2`}><i class="on" /><i class={step > 1 ? "on" : ""} /></p></header>
-      {step === 1 ? <YourClasses /> : <YourDates open={open} />}
+      <header><a class="round" href={["#home", "#setup", "#setup/dates"][step - 1]} aria-label="Back"><Icon name="caret-left-bold" /></a><p class="steps" role="img" aria-label={`Step ${step} of ${last}`}>{Array.from({ length: last }, (_, i) => <i key={i} class={i < step ? "on" : ""} />)}</p></header>
+      {step === 1 ? <YourClasses /> : step === 2 ? <YourDates open={open} next={last === 3 ? "#setup/reminders" : "#home"} /> : <TurnOn />}
     </div>
   );
 }
@@ -56,14 +58,14 @@ function YourClasses() {
   );
 }
 
-function YourDates({ open }: { open: Open }) {
+function YourDates({ open, next }: { open: Open; next: string }) {
   const { state } = useApp(), count = state.tasks.length;
   return (
     <>
       <h1>Where are your due dates?</h1>
       <p>Start with whichever is easiest. You check everything before it's added, and you can add more any time.</p>
       <Sources open={open} />
-      <footer><a class={`button wide${count ? " strong" : ""}`} href="#home">{count ? `Done, show my ${plural(count, "due date")}` : "Skip for now"}</a></footer>
+      <footer><a class={`button wide${count ? " strong" : ""}`} href={next}>{!count ? "Skip for now" : next === "#home" ? `Done, show my ${plural(count, "due date")}` : "Next"}</a></footer>
     </>
   );
 }

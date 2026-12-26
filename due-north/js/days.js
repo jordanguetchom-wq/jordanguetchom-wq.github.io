@@ -18,6 +18,8 @@ export const daysBetween = (a, b) => Math.round((toMs(b) - toMs(a)) / MS_PER_DAY
 export const weekday = (d) => new Date(toMs(d)).getUTCDay();
 export const mondayOf = (d) => addDays(d, -((weekday(d) + 6) % 7));
 export const today = (now = new Date()) => `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+/** This minute: "2027-01-15T09:05". */
+export const nowIs = (now = new Date()) => `${today(now)}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
 export const dayOf = (w) => w.slice(0, 10);
 export const timeOf = (w) => (w.length > 10 ? w.slice(11, 16) : null);
 export const when = (day, time) => (time ? `${day}T${time}` : day);

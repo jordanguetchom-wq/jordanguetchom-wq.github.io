@@ -4,6 +4,7 @@ import { h, useEffect, useRef, useState, type ComponentChildren } from "../../ve
 import { timeOf, dayOf, when, type Day, type When } from "../days.js";
 import type { Course, From, Kind } from "../types.js";
 import { ICONS, type IconName } from "./icons.js";
+import { phone, tint } from "./phone.js";
 import { hush, useApp } from "./store.js";
 
 export const FROM: Record<From, string> = { brightspace: "Brightspace", syllabus: "Syllabus", email: "Email", you: "Typed in" };
@@ -45,9 +46,10 @@ export function Dialog(p: { title: string; onClose: () => void; wide?: boolean; 
   useEffect(() => {
     const d = box.current!, show = () => { if (d.isConnected && !d.open) d.showModal(); };
     show();
+    tint();
     // Pressing Back or Escape twice can make the browser close it without asking. If it's still needed, it comes back.
     d.addEventListener("close", show);
-    return () => { d.removeEventListener("close", show); d.close(); };
+    return () => { d.removeEventListener("close", show); d.close(); tint(); };
   }, []);
   return (
     <dialog ref={box} class={p.wide ? "wide" : ""} style={colourOf(p.course)} aria-label={p.title} onCancel={(e) => { e.preventDefault(); (p.onBack ?? p.onClose)(); }}
@@ -127,7 +129,7 @@ export function ClassSelect({ courses, value, onPick, none = "No class", label =
 /** Ticks something off. It fills in first, and the row leaves a moment later, so it's clear what happened. */
 export function Tick({ done, onClick, name, words }: { done: boolean; onClick: () => void; name: string; /** A full button with these words, in place of the circle. */ words?: string }) {
   const [filled, setFilled] = useState(false), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const press = () => { if (done || still) return onClick(); if (filled) return; setFilled(true); setTimeout(() => { setFilled(false); onClick(); }, 380); };
+  const press = () => { phone?.tap(); if (done || still) return onClick(); if (filled) return; setFilled(true); setTimeout(() => { setFilled(false); onClick(); }, 380); };
   return (
     <button class={`${words ? "finish" : "tick"}${filled ? " filled" : ""}`} aria-label={done ? `Mark ${name} as not done` : `Mark ${name} as done`} aria-pressed={done} onClick={press}>
       <i><Icon name="check-bold" /></i>{words}

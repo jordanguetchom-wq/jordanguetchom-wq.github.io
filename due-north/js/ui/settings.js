@@ -1,11 +1,13 @@
 // The Settings screen: your classes, the semester dates, reminders and backups.
-import { h, useState } from "../../vendor/preact.js";
+import { h, Fragment, useState } from "../../vendor/preact.js";
 import { toCalendar } from "../calendarOut.js";
 import { sayDay } from "../days.js";
 import { dueOf } from "../match.js";
 import { addCourse, COLOURS, emptyState, fromBackup, merge, patch, removeCourse, toBackup } from "../state.js";
 import { DayInput, Dialog, Field, Icon, Top, colourNumber, colourOf, plural } from "./parts.js";
 import { InstallTip } from "./install.js";
+import { phone } from "./phone.js";
+import { ReminderSettings } from "./reminders.js";
 import { saveFile } from "./files.js";
 import { change, useApp } from "./store.js";
 export function SettingsScreen({ open }) {
@@ -61,22 +63,27 @@ export function SettingsScreen({ open }) {
             h("p", { class: "grey" }, "\"Week 5\" and dates with no year are worked out from these.")),
         h("section", { class: "group" },
             h("h2", null, "Reminders"),
-            h("p", null, "A website can't buzz your phone while it's closed. Your phone's calendar can, so send your due dates there."),
+            phone ? h(Fragment, null,
+                h(ReminderSettings, null),
+                h("p", null, "You can also put your due dates in your phone's calendar.")) : h("p", null, "A website can't buzz your phone while it's closed. Your phone's calendar can, so send your due dates there."),
             h("p", null,
                 h("button", { disabled: !state.tasks.some((t) => !t.done && dueOf(t)), onClick: () => setReminders(true) }, "Send to my calendar"))),
         h("section", { class: "group" },
             h("h2", null, "Backup"),
             h("p", null,
-                "Everything lives in this browser, on this device. A backup file keeps it safe and moves it to your other devices.",
+                "Everything lives ",
+                phone ? "on this phone" : "in this browser, on this device",
+                ". A backup file keeps it safe and moves it to your other devices.",
                 state.lastBackup && ` Last saved ${sayDay(state.lastBackup, year)}.`),
             h("p", { class: "buttons" },
-                h("button", { onClick: () => { void saveFile(`due-north-backup-${today}.json`, toBackup(state, today), "application/json"); change((s) => ({ ...s, lastBackup: today })); } }, "Save a backup"),
+                h("button", { onClick: async () => { if (await saveFile(`due-north-backup-${today}.json`, toBackup(state, today), "application/json"))
+                        change((s) => ({ ...s, lastBackup: today })); } }, "Save a backup"),
                 h("label", { class: "button" },
                     "Open a backup",
                     h("input", { type: "file", onChange: (e) => { void load(e.currentTarget.files?.[0]); e.currentTarget.value = ""; } }))),
             problem && h("p", { class: "notice bad", role: "alert" },
                 h("span", null, problem))),
-        h("section", { class: "group" },
+        !phone && h("section", { class: "group" },
             h("h2", null, "On your home screen"),
             h(InstallTip, { always: true })),
         h("section", { class: "group" },

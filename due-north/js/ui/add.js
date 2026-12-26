@@ -9,9 +9,9 @@ import { lookInside, Review } from "./review.js";
 import { Sources } from "./setup.js";
 import { change, useApp } from "./store.js";
 const TITLES = { menu: "Add something", brightspace: "Brightspace calendar", syllabus: "Add a syllabus", email: "Paste an email" };
-export function AddSheet({ files = [], view: start = "menu", kind, course = null, onClose }) {
-    const [view, setView] = useState(start), [queue, setQueue] = useState([]), [found, setFound] = useState(null);
-    const [busy, setBusy] = useState(""), [problem, setProblem] = useState(""), [text, setText] = useState(""), [leaving, setLeaving] = useState(false);
+export function AddSheet({ files = [], text: given, view: start = "menu", kind, course = null, onClose }) {
+    const [view, setView] = useState(given ? "email" : start), [queue, setQueue] = useState([]), [found, setFound] = useState(null);
+    const [busy, setBusy] = useState(""), [problem, setProblem] = useState(""), [text, setText] = useState(given ?? ""), [leaving, setLeaving] = useState(false);
     const read = async ([file, ...rest]) => {
         setQueue(rest);
         setProblem("");
@@ -37,6 +37,8 @@ export function AddSheet({ files = [], view: start = "menu", kind, course = null
         void read(queue);
     else
         onClose(); };
+    useEffect(() => { if (given)
+        paste(); }, []);
     // Files can be dropped in at any point. If something is being looked over, they wait their turn.
     useEffect(() => { if (files.length) {
         if (found || busy)

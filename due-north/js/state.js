@@ -4,6 +4,9 @@ import { SCALE } from "./grades.js";
 import { tidyCourseName } from "./brightspace.js";
 import { dueOf, newId, sameThing } from "./match.js";
 import { pickClass } from "./sameClass.js";
+export const USUAL_REMINDERS = { evening: "19:00", hours: 3, study: "16:00", weekly: "17:00" };
+/** The choices for how long before something is due. 0 is off. */
+export const REMINDER_HOURS = [0, 1, 2, 3, 6, 12];
 /** How many colours there are for classes. */
 export const COLOURS = 8;
 /** Most US terms start on a Monday in mid January, May or late August. It's only a starting guess. */
@@ -19,7 +22,7 @@ export function guessTerm(today) {
         return { name: `Summer ${year}`, start: monday(year, 5, 8), end: friday(year, 8, 1) };
     return { name: `Fall ${year}`, start: monday(year, 8, 22), end: friday(year, 12, 8) };
 }
-export const emptyState = (today) => ({ version: 1, term: guessTerm(today), courses: [], tasks: [], plans: [], ignored: [], deleted: {}, lastBrightspace: null, lastBackup: null, sample: false });
+export const emptyState = (today) => ({ version: 1, term: guessTerm(today), courses: [], tasks: [], plans: [], ignored: [], deleted: {}, lastBrightspace: null, lastBackup: null, reminders: USUAL_REMINDERS, sample: false });
 export const blankGrades = () => ({ categories: [], scale: SCALE.map(([letter, from]) => [letter, from]), target: "A" });
 export const isEmpty = (s) => !s.courses.length && !s.tasks.length;
 // ---------- classes and tasks ----------
@@ -97,6 +100,12 @@ function readGrades(v) {
         scale: scale.length ? scale.map(([letter, from]) => [letter, from]) : blank.scale, target: text(v.target, blank.target),
     };
 }
+function readReminders(v) {
+    if (!isObject(v))
+        return USUAL_REMINDERS;
+    const time = (key) => (v[key] === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(text(v[key])) ? v[key] : USUAL_REMINDERS[key]);
+    return { evening: time("evening"), hours: oneOf(v.hours, REMINDER_HOURS, USUAL_REMINDERS.hours), study: time("study"), weekly: time("weekly") };
+}
 export function readState(raw, today) {
     const blank = emptyState(today);
     if (!isObject(raw))
@@ -119,7 +128,7 @@ export function readState(raw, today) {
         term: start && end && start < end ? { name: text(term.name), start, end } : blank.term,
         ignored: strings(raw.ignored),
         deleted: isObject(raw.deleted) ? Object.fromEntries(Object.entries(raw.deleted).filter((e) => typeof e[1] === "number")) : {},
-        lastBrightspace: readDay(raw.lastBrightspace), lastBackup: readDay(raw.lastBackup), sample: raw.sample === true,
+        lastBrightspace: readDay(raw.lastBrightspace), lastBackup: readDay(raw.lastBackup), reminders: readReminders(raw.reminders), sample: raw.sample === true,
     };
 }
 // ---------- backups ----------

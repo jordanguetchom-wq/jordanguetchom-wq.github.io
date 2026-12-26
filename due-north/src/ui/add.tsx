@@ -14,9 +14,9 @@ import { change, useApp } from "./store.js";
 export type AddView = "menu" | "brightspace" | "syllabus" | "email";
 const TITLES: Record<AddView, string> = { menu: "Add something", brightspace: "Brightspace calendar", syllabus: "Add a syllabus", email: "Paste an email" };
 
-export function AddSheet({ files = [], view: start = "menu", kind, course = null, onClose }: { files?: File[]; view?: AddView; kind?: Kind; course?: string | null; onClose: () => void }) {
-  const [view, setView] = useState<AddView>(start), [queue, setQueue] = useState<File[]>([]), [found, setFound] = useState<Found | null>(null);
-  const [busy, setBusy] = useState(""), [problem, setProblem] = useState(""), [text, setText] = useState(""), [leaving, setLeaving] = useState(false);
+export function AddSheet({ files = [], text: given, view: start = "menu", kind, course = null, onClose }: { files?: File[]; text?: string; view?: AddView; kind?: Kind; course?: string | null; onClose: () => void }) {
+  const [view, setView] = useState<AddView>(given ? "email" : start), [queue, setQueue] = useState<File[]>([]), [found, setFound] = useState<Found | null>(null);
+  const [busy, setBusy] = useState(""), [problem, setProblem] = useState(""), [text, setText] = useState(given ?? ""), [leaving, setLeaving] = useState(false);
 
   const read = async ([file, ...rest]: File[]) => {
     setQueue(rest); setProblem(""); setFound(null); setBusy(`Reading ${file.name}`);
@@ -28,6 +28,7 @@ export function AddSheet({ files = [], view: start = "menu", kind, course = null
   };
   const paste = () => { try { setProblem(""); setFound(lookInside(text, undefined, view === "email" ? "email" : "syllabus")); } catch (e) { setProblem((e as Error).message); } };
   const next = () => { if (queue.length) void read(queue); else onClose(); };
+  useEffect(() => { if (given) paste(); }, []);
   // Files can be dropped in at any point. If something is being looked over, they wait their turn.
   useEffect(() => { if (files.length) { if (found || busy) setQueue([...queue, ...files]); else void read([...files, ...queue]); } }, [files]);
 

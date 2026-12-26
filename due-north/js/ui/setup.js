@@ -1,9 +1,11 @@
-// The first run: a welcome, then which classes, then where the due dates are.
+// The first run: a welcome, then which classes, then where the due dates are. The phone app also asks about reminders.
 import { h, Fragment, useState } from "../../vendor/preact.js";
 import { weekSoFar } from "../list.js";
 import { sampleState } from "../sample.js";
 import { addCourse, removeCourse } from "../state.js";
 import { InstallTip } from "./install.js";
+import { phone } from "./phone.js";
+import { TurnOn } from "./reminders.js";
 import { Icon, Tile, colourNumber, colourOf, plural } from "./parts.js";
 import { Scene } from "./scene.js";
 import { change, useApp } from "./store.js";
@@ -20,18 +22,19 @@ export function Welcome() {
             h(InstallTip, null),
             h("a", { class: "button strong wide", href: "#setup" }, "Set up my classes"),
             h("button", { class: "wide", onClick: () => change(() => sampleState(today)) }, "Look around first"),
-            h("p", { class: "small" }, "No account needed. Everything stays on this device."))));
+            h("p", { class: "small" },
+                "No account needed. Everything stays on this ",
+                phone ? "phone" : "device",
+                "."))));
 }
 export function Setup({ open, id }) {
-    const step = id === "dates" ? 2 : 1;
+    const step = id === "reminders" ? 3 : id === "dates" ? 2 : 1, [last] = useState(() => (phone?.reminders() === "ask" || step === 3 ? 3 : 2));
     return (h("div", { class: "setup" },
         h("header", null,
-            h("a", { class: "round", href: step === 1 ? "#home" : "#setup", "aria-label": "Back" },
+            h("a", { class: "round", href: ["#home", "#setup", "#setup/dates"][step - 1], "aria-label": "Back" },
                 h(Icon, { name: "caret-left-bold" })),
-            h("p", { class: "steps", role: "img", "aria-label": `Step ${step} of 2` },
-                h("i", { class: "on" }),
-                h("i", { class: step > 1 ? "on" : "" }))),
-        step === 1 ? h(YourClasses, null) : h(YourDates, { open: open })));
+            h("p", { class: "steps", role: "img", "aria-label": `Step ${step} of ${last}` }, Array.from({ length: last }, (_, i) => h("i", { key: i, class: i < step ? "on" : "" })))),
+        step === 1 ? h(YourClasses, null) : step === 2 ? h(YourDates, { open: open, next: last === 3 ? "#setup/reminders" : "#home" }) : h(TurnOn, null)));
 }
 function YourClasses() {
     const { state, today } = useApp(), [text, setText] = useState("");
@@ -54,14 +57,14 @@ function YourClasses() {
         h("footer", null,
             h("a", { class: `button wide${state.courses.length ? " strong" : ""}`, href: "#setup/dates", onClick: add }, state.courses.length || names.length ? "Next" : "Skip, Brightspace knows them"))));
 }
-function YourDates({ open }) {
+function YourDates({ open, next }) {
     const { state } = useApp(), count = state.tasks.length;
     return (h(Fragment, null,
         h("h1", null, "Where are your due dates?"),
         h("p", null, "Start with whichever is easiest. You check everything before it's added, and you can add more any time."),
         h(Sources, { open: open }),
         h("footer", null,
-            h("a", { class: `button wide${count ? " strong" : ""}`, href: "#home" }, count ? `Done, show my ${plural(count, "due date")}` : "Skip for now"))));
+            h("a", { class: `button wide${count ? " strong" : ""}`, href: next }, !count ? "Skip for now" : next === "#home" ? `Done, show my ${plural(count, "due date")}` : "Next"))));
 }
 const CARDS = [
     { from: "brightspace", view: "brightspace", icon: "calendar-dots", colour: 1, title: "Brightspace", about: "One calendar file covers every class" },

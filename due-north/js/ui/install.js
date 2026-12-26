@@ -1,5 +1,6 @@
 // Putting the app on a home screen, and picking up new versions of it.
 import { h, useEffect, useState } from "../../vendor/preact.js";
+import { phone } from "./phone.js";
 let question = null;
 let update = null;
 const listeners = new Set();
@@ -12,6 +13,8 @@ const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintos
 /** On an iPhone this matters before anything is added: the home screen app keeps its own data, and Safari can clear a site after a week. */
 export function InstallTip({ always }) {
     useNews();
+    if (phone)
+        return null;
     if (isInstalled())
         return always ? h("p", null, "It's already there.") : null;
     if (isApple())
@@ -34,7 +37,7 @@ export function UpdateBar() {
 }
 /** sw.js keeps a copy of the app on the device. When the site changes, it fetches the new version in the background. */
 export function watchForUpdates() {
-    if (!("serviceWorker" in navigator) || !document.querySelector('link[rel="manifest"]'))
+    if (phone || !("serviceWorker" in navigator) || !document.querySelector('link[rel="manifest"]'))
         return;
     let hadOne = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register("sw.js").then((site) => {

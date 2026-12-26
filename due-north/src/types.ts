@@ -75,6 +75,18 @@ export interface Course {
   updated: number;
 }
 
+/** Which reminders the phone app shows. Times are like "19:00", and null is off. */
+export interface Reminders {
+  /** What's due tomorrow. */
+  evening: string | null;
+  /** How many hours before something is due. 0 is off. */
+  hours: number;
+  /** Days with a study session. */
+  study: string | null;
+  /** Sundays: the week ahead. */
+  weekly: string | null;
+}
+
 export type Grip = 1 | 2 | 3;
 export interface Topic { id: string; name: string; /** 1 shaky, 2 okay, 3 solid */ grip: Grip }
 export interface Session { id: string; topic: string | null; title: string; day: Day; minutes: number; done: boolean }

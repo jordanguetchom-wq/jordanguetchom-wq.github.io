@@ -1,6 +1,6 @@
 // The Settings screen: your classes, the semester dates, reminders and backups.
 
-import { h, useState } from "../../vendor/preact.js";
+import { h, Fragment, useState } from "../../vendor/preact.js";
 import { toCalendar, type CalendarOptions } from "../calendarOut.js";
 import { sayDay } from "../days.js";
 import { dueOf } from "../match.js";
@@ -9,6 +9,8 @@ import type { Course } from "../types.js";
 import type { Open } from "./app.js";
 import { DayInput, Dialog, Field, Icon, Top, colourNumber, colourOf, plural } from "./parts.js";
 import { InstallTip } from "./install.js";
+import { phone } from "./phone.js";
+import { ReminderSettings } from "./reminders.js";
 import { saveFile } from "./files.js";
 import { change, useApp } from "./store.js";
 
@@ -35,16 +37,16 @@ export function SettingsScreen({ open }: { open: Open }) {
         <p class="grey">"Week 5" and dates with no year are worked out from these.</p></section>
 
       <section class="group"><h2>Reminders</h2>
-        <p>A website can't buzz your phone while it's closed. Your phone's calendar can, so send your due dates there.</p>
+        {phone ? <><ReminderSettings /><p>You can also put your due dates in your phone's calendar.</p></> : <p>A website can't buzz your phone while it's closed. Your phone's calendar can, so send your due dates there.</p>}
         <p><button disabled={!state.tasks.some((t) => !t.done && dueOf(t))} onClick={() => setReminders(true)}>Send to my calendar</button></p></section>
 
       <section class="group"><h2>Backup</h2>
-        <p>Everything lives in this browser, on this device. A backup file keeps it safe and moves it to your other devices.{state.lastBackup && ` Last saved ${sayDay(state.lastBackup, year)}.`}</p>
-        <p class="buttons"><button onClick={() => { void saveFile(`due-north-backup-${today}.json`, toBackup(state, today), "application/json"); change((s) => ({ ...s, lastBackup: today })); }}>Save a backup</button>
+        <p>Everything lives {phone ? "on this phone" : "in this browser, on this device"}. A backup file keeps it safe and moves it to your other devices.{state.lastBackup && ` Last saved ${sayDay(state.lastBackup, year)}.`}</p>
+        <p class="buttons"><button onClick={async () => { if (await saveFile(`due-north-backup-${today}.json`, toBackup(state, today), "application/json")) change((s) => ({ ...s, lastBackup: today })); }}>Save a backup</button>
           <label class="button">Open a backup<input type="file" onChange={(e) => { void load(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} /></label></p>
         {problem && <p class="notice bad" role="alert"><span>{problem}</span></p>}</section>
 
-      <section class="group"><h2>On your home screen</h2><InstallTip always /></section>
+      {!phone && <section class="group"><h2>On your home screen</h2><InstallTip always /></section>}
       <section class="group"><h2>Start over</h2><p>For a new term, or to hand this device to someone else.</p>
         {clearing ? <p class="buttons"><span>Delete all {plural(state.courses.length, "class", "classes")} and {plural(state.tasks.length, "task")}?</span><button onClick={() => setClearing(false)}>Keep them</button><button class="danger" onClick={() => { change(() => emptyState(today), "Everything deleted"); setClearing(false); }}>Delete everything</button></p>
           : <p><button class="danger" disabled={!state.courses.length && !state.tasks.length} onClick={() => setClearing(true)}>Delete everything</button></p>}</section>
