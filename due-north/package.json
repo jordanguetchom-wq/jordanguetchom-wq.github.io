@@ -1,0 +1,23 @@
+{
+  "name": "due-north",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Every due date from every class in one list",
+  "scripts": {
+    "build": "tsc -p . && node tools/offline-list.mjs",
+    "test": "tsc -p tsconfig.test.json && node --test \"build-test/tests/**/*.test.js\"",
+    "vendor": "node tools/vendor.mjs",
+    "start": "npx --yes http-server . -p 8000 -c-1"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "5.3.1",
+    "pdfjs-dist": "5.7.284",
+    "preact": "10.29.8"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.25.0",
+    "typescript": "5.9"
+  }
+}
