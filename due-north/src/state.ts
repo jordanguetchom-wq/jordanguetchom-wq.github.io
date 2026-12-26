@@ -54,10 +54,11 @@ export function addCourse(s: State, name: string, today: Day, labels: string[] =
 export const patch = <T extends { id: string; updated: number }>(list: T[], id: string, change: Partial<T>): T[] =>
   list.map((x) => (x.id === id ? { ...x, ...change, updated: Date.now() } : x));
 
-export function removeTask(s: State, id: string, at = Date.now()): State {
+/** `forGood` means the next Brightspace import should leave it out too. */
+export function removeTask(s: State, id: string, at = Date.now(), forGood = true): State {
   const task = s.tasks.find((t) => t.id === id);
   if (!task) return s;
-  const uids = task.sources.flatMap((x) => (x.uid ? [x.uid] : []));
+  const uids = forGood ? task.sources.flatMap((x) => (x.uid ? [x.uid] : [])) : [];
   return { ...s, tasks: s.tasks.filter((t) => t.id !== id), plans: s.plans.filter((p) => p.task !== id), ignored: [...new Set([...s.ignored, ...uids])], deleted: { ...s.deleted, [id]: at } };
 }
 

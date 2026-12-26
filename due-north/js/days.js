@@ -1,0 +1,51 @@
+// Plain calendar days. Everything is kept as text like "2027-01-15", with no time zones involved,
+// so a due date never slips by a day when the clocks change or the laptop's clock is off.
+const MS_PER_DAY = 86_400_000;
+const pad = (n, width = 2) => String(n).padStart(width, "0");
+const toMs = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
+const fromMs = (ms) => new Date(ms).toISOString().slice(0, 10);
+export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** Null for days that don't exist, like February 30. */
+export function makeDay(y, m, d) {
+    const day = `${pad(y, 4)}-${pad(m)}-${pad(d)}`;
+    return m >= 1 && m <= 12 && d >= 1 && d <= 31 && fromMs(toMs(day)) === day ? day : null;
+}
+export const addDays = (d, n) => fromMs(toMs(d) + n * MS_PER_DAY);
+/** How many days from a to b. */
+export const daysBetween = (a, b) => Math.round((toMs(b) - toMs(a)) / MS_PER_DAY);
+/** 0 is Sunday. */
+export const weekday = (d) => new Date(toMs(d)).getUTCDay();
+export const mondayOf = (d) => addDays(d, -((weekday(d) + 6) % 7));
+export const today = (now = new Date()) => `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+export const dayOf = (w) => w.slice(0, 10);
+export const timeOf = (w) => (w.length > 10 ? w.slice(11, 16) : null);
+export const when = (day, time) => (time ? `${day}T${time}` : day);
+/** The day to list something under. "Friday 12:00 AM" is really Thursday night, a classic way to miss a deadline. */
+export const listDay = (w) => (timeOf(w) === "00:00" ? addDays(dayOf(w), -1) : dayOf(w));
+/** For sorting: no time counts as the end of the day. */
+export const sortKey = (w) => (w ? listDay(w) + (timeOf(w) === "00:00" ? "T24:00" : `T${timeOf(w) ?? "23:59"}`) : "9999");
+/** "Fri, Jan 15", with the year only when it isn't this one. */
+export function sayDay(d, thisYear = d.slice(0, 4)) {
+    const short = `${WEEKDAYS[weekday(d)].slice(0, 3)}, ${MONTHS[+d.slice(5, 7) - 1].slice(0, 3)} ${+d.slice(8, 10)}`;
+    return d.slice(0, 4) === thisYear ? short : `${short}, ${d.slice(0, 4)}`;
+}
+/** "Jan 15" */
+export const sayShort = (d) => `${MONTHS[+d.slice(5, 7) - 1].slice(0, 3)} ${+d.slice(8, 10)}`;
+/** "11:59 PM" */
+export function sayTime(t) {
+    const hour = +t.slice(0, 2);
+    return `${hour % 12 || 12}:${t.slice(3, 5)} ${hour < 12 ? "AM" : "PM"}`;
+}
+/** "Fri, Jan 15, 11:59 PM" */
+export const sayWhen = (w, thisYear) => sayDay(dayOf(w), thisYear) + (timeOf(w) ? `, ${sayTime(timeOf(w))}` : "");
+/** "tomorrow", "in 4 days", "3 days late" */
+export function sayLeft(n) {
+    if (n === 0)
+        return "today";
+    if (n === 1)
+        return "tomorrow";
+    if (n < 0)
+        return `${-n} day${n === -1 ? "" : "s"} late`;
+    return `in ${n} days`;
+}

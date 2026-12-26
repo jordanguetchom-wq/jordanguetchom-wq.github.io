@@ -97,7 +97,9 @@ export function readQuick(input: string, on: { today: Day; term: { start: Day; e
   if (found) {
     result.course = found.course.id;
     const lead = /\b(?:for|in)\s+$/i.exec(text.slice(0, found.at))?.[0].length ?? 0; // "for thermo"
-    text = cut(text, found.at - lead, found.end);
+    const rest = cut(text, found.at - lead, found.end);
+    // "Program 4" in a class called Programming: without the class name only "4" is left, so it was the title too.
+    if (!/\d/.test(rest) || /[a-z]{2}/i.test(rest)) text = rest;
   }
   result.title = tidyTitle(text);
   result.kind = kindOf(result.title);

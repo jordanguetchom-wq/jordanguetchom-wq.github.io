@@ -1,0 +1,52 @@
+// Putting the app on a home screen, and picking up new versions of it.
+import { h, useEffect, useState } from "../../vendor/preact.js";
+let question = null;
+let update = null;
+const listeners = new Set();
+const tell = () => listeners.forEach((l) => l());
+const useNews = () => { const [, bump] = useState(0); useEffect(() => { const l = () => bump((n) => n + 1); listeners.add(l); return () => { listeners.delete(l); }; }, []); };
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); question = e; tell(); });
+addEventListener("appinstalled", () => { question = null; tell(); });
+const isInstalled = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+/** On an iPhone this matters before anything is added: the home screen app keeps its own data, and Safari can clear a site after a week. */
+export function InstallTip({ always }) {
+    useNews();
+    if (isInstalled())
+        return always ? h("p", null, "It's already there.") : null;
+    if (isApple())
+        return h("div", { class: "notice" },
+            h("span", null,
+                always ? "In Safari, press Share, then Add to Home Screen." : "On an iPhone or iPad, do this first: press Share, then Add to Home Screen, and open it from there.",
+                " The home screen app keeps its own data, and Safari can clear a website's data if you don't visit for a week.",
+                always && " If you've already added things here, save a backup and open it in the home screen app."));
+    if (question)
+        return h("p", null,
+            h("button", { onClick: () => { void question?.prompt(); } }, "Install it as an app"));
+    return always ? h("p", null, "In your browser's menu, choose Install app or Add to Home screen. It opens like any other app and works with no internet.") : null;
+}
+export function UpdateBar() {
+    useNews();
+    return update ? h("p", { class: "notice" },
+        h("span", null, "There's a new version."),
+        " ",
+        h("button", { onClick: () => update.postMessage("use it now") }, "Reload")) : null;
+}
+/** sw.js keeps a copy of the app on the device. When the site changes, it fetches the new version in the background. */
+export function watchForUpdates() {
+    if (!("serviceWorker" in navigator) || !document.querySelector('link[rel="manifest"]'))
+        return;
+    let hadOne = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register("sw.js").then((site) => {
+        const ready = () => { if (site.waiting && navigator.serviceWorker.controller) {
+            update = site.waiting;
+            tell();
+        } };
+        ready();
+        site.addEventListener("updatefound", () => site.installing?.addEventListener("statechange", ready));
+        document.addEventListener("visibilitychange", () => { if (!document.hidden)
+            void site.update().catch(() => { }); });
+    }).catch(() => { });
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadOne)
+        location.reload(); hadOne = true; });
+}

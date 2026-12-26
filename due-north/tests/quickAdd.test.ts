@@ -82,3 +82,11 @@ test("finds a class by its code or any name it goes by", () => {
   assert.equal(findCourse("Mechanics of Materials", courses), null, "one shared word isn't enough");
   assert.equal(findCourse("nothing here", courses), null);
 });
+
+test("a class name that's also part of the title stays in the title", () => {
+  const courses = [{ id: "cs", name: "CS 150 Programming", short: "Programming", labels: [] }, { id: "lab", name: "PHYS 233 Physics Lab", short: "Physics Lab", labels: [] }];
+  const read = (text: string) => { const q = readQuick(text, { today: "2027-01-13", term: null, courses }); return [q.title, q.course, q.due]; };
+  assert.deepEqual(read("Program 4 Jan 30"), ["Program 4", "cs", "2027-01-30"]);
+  assert.deepEqual(read("programming homework 4 Jan 30"), ["Homework 4", "cs", "2027-01-30"]);
+  assert.deepEqual(read("programming Jan 30"), ["", "cs", "2027-01-30"], "only a class and a date still needs a name");
+});

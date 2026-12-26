@@ -1,0 +1,62 @@
+// Recognises the work named in a piece of text: "HW2", "Final project report", "Midterm Exam 1".
+/** "3", "#3", "No. 3", "(3)", "3a", "II". Not "25%", "20 points" or "8:00". */
+const NUMBER = "(?:\\s*[-(]?\\s*(?:#|no\\.?|number|num\\.?)?\\s*(?:\\d{1,2}[a-d]?|[IVX]{1,4})\\b\\)?(?!\\s*(?:%|points?\\b|pts?\\b|[/:]\\d|\\.\\d)))?";
+const ADJ = "(?:final|term|group|team|design|course|senior|capstone|semester|research|class|individual|mini|progress|written|oral|technical|engineering|rough|first|second|project|formal|complete|revised|short|annotated|preliminary|interim|midterm)";
+const NOUN = "(?:projects?|presentations?|papers?|essays?|reports?|proposals?|posters?|portfolios?|prototypes?|demos?|demonstrations?|milestones?|deliverables?|drafts?|memos?|case\\s+(?:stud(?:y|ies)|analys[ei]s)|abstracts?|outlines?|op-?eds?|podcasts?|bibliograph(?:y|ies))";
+const LAB_NOUN = "(?:reports?|write-?ups?|notebooks?|assignments?|memos?|practicals?|worksheets?)";
+const PATTERNS = [
+    ["exam", `(?:(?:comprehensive|cumulative|take-?home|in-?class|unit|evening|written|oral|make-?up)\\s+)*(?:(?:final|semester|mid-?\\s?term)\\s+)?exam(?:ination)?s?\\b${NUMBER}`],
+    ["exam", `mid-?\\s?terms?\\b(?:\\s+(?:exam(?:ination)?|test)s?\\b)?${NUMBER}`],
+    ["exam", `(?:(?:unit|chapter|major)\\s+tests?\\b${NUMBER}|tests?\\s*#?\\s*\\d{1,2}\\b)`],
+    // "The final" is an exam only when nothing it could describe follows: not "final report" or "final op-ed".
+    ["exam", "finals?\\b(?=\\s*(?:$|[^A-Za-z\\s]|(?:is|are|will|was|on|at|in|and|or|has|have|covers?|counts|due|takes|during|by|worth|held|scheduled|to|for|from|week\\s+of|(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*)\\b))"],
+    ["quiz", `(?:(?:reading|syllabus|online|weekly|lab|chapter|safety|in-?class)\\s+)*quiz(?:zes)?${NUMBER}`],
+    ["homework", `(?:(?:written|online|weekly|programming|matlab|reading|computer|homework|hw|coding)\\s+)*(?:home\\s?works?|hmwk|hws?|h\\.w\\.|assignments?|asgn|problem\\s+sets?|p-?sets?)(?:\\s+sets?\\b)?${NUMBER}`],
+    ["homework", "ps\\s*#?\\s*\\d{1,2}\\b"],
+    ["lab", `pre-?\\s?labs?\\b${NUMBER}`],
+    ["lab", `lab(?:oratory)?\\s+${LAB_NOUN}\\b${NUMBER}`],
+    ["lab", `lab(?:oratory)?\\s*#?\\s*\\d{1,2}[a-d]?\\b(?:\\s+${LAB_NOUN}\\b)?`],
+    ["project", `(?:${ADJ}\\s+)*${NOUN}\\b(?:\\s+(?:${ADJ}\\s+)*${NOUN}\\b)*${NUMBER}`],
+    ["project", "(?:final|revised|corrected|complete)\\s+(?:version|copy|submission)\\b"],
+    ["other", "discussions?\\s*#?\\s*\\d{1,2}\\b"],
+    ["other", `(?:discussion\\s+(?:posts?|boards?|repl(?:y|ies)|questions?)|peer\\s+(?:reviews?|evaluations?|assessments?)|reflections?|journal\\s+entr(?:y|ies)|worksheets?|self-?assessments?)\\b${NUMBER}`],
+];
+const REGEXES = PATTERNS.map(([kind, source]) => [kind, new RegExp(`(?<![A-Za-z])${source}`, "gi")]);
+/** "On paper" and "engineering paper" are how to hand it in, not what to hand in. */
+const NOT_WORK = /(?:\b(?:on|graph|engineering|scratch|green|loose-?leaf|lined|of)\s+)$/i;
+export function findThings(text) {
+    const all = [];
+    for (const [kind, re] of REGEXES)
+        for (const m of text.matchAll(re)) {
+            const found = m[0].replace(/\s+[ivx]+$/, "").trimEnd(), at = m.index; // "exam I" has a number, "exam i" doesn't
+            if (/^papers?$/i.test(found) && NOT_WORK.test(text.slice(0, at)))
+                continue;
+            all.push({ at, end: at + found.length, text: found, kind, many: /(?:exams|terms|tests|quizzes|finals)$/i.test(found) });
+        }
+    // Where two overlap, the longer one knows more: "Lab 3 report" beats "report".
+    all.sort((a, b) => (b.end - b.at) - (a.end - a.at));
+    const kept = [];
+    for (const t of all)
+        if (kept.every((k) => t.end <= k.at || t.at >= k.end))
+            kept.push(t);
+    return kept.sort((a, b) => a.at - b.at);
+}
+export function kindOf(title) {
+    const things = findThings(title);
+    const best = ["quiz", "lab", "exam", "homework", "project", "other"].find((k) => things.some((t) => t.kind === k));
+    return best ?? (/^\s*read(?:ing)?s?\b/i.test(title) ? "reading" : "other");
+}
+const ROMAN = { i: "1", ii: "2", iii: "3", iv: "4", v: "5", vi: "6", vii: "7", viii: "8", ix: "9", x: "10" };
+const FILLER = new Set("a an the of for on and to in at by with your due submission submit upload dropbox online assignment assignments homework hw set problem exam midterm mid term test quiz lab laboratory no number".split(" "));
+/** What a title is about, with the wording ironed out: "HW04" and "Homework #4: Beams" are both homework 4. */
+export function identify(title) {
+    const kind = kindOf(title), things = findThings(title);
+    const main = things.find((t) => t.kind === kind);
+    const type = kind === "exam" && /\bfinals?\b/i.test(title) ? "final" : kind === "lab" && /\bpre-?\s?lab/i.test(title) ? "prelab" : kind;
+    const raw = main && /(?:#|\s|[a-z.(-])(\d{1,2}[a-d]?|[IVX]{1,4})\)?$/i.exec(main.text)?.[1];
+    const inside = main && !raw ? /\blab\s*#?\s*(\d{1,2}[a-d]?)\b/i.exec(main.text)?.[1] : undefined; // "Lab 3 report"
+    const number = (raw ?? inside)?.toLowerCase() ?? null;
+    const rest = main ? title.slice(0, main.at) + " " + (kind === "project" || kind === "other" ? main.text : "") + " " + title.slice(main.end) : title;
+    const words = rest.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((w) => w && !FILLER.has(w) && w !== number);
+    return { type, number: number && (ROMAN[number] ?? number.replace(/^0+(?=\d)/, "")), words };
+}
