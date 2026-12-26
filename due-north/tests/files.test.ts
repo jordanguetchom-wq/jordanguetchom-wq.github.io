@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { deflateRawSync } from "node:zlib";
-import { docxText, htmlText, layOut, whatIs } from "../src/files.js";
+import { docxText, htmlText, whatIs } from "../src/files.js";
+import { layOut } from "../src/pdfLayout.js";
 
 /** A word on a PDF page: x from the left, y up from the bottom, 10pt type about 5pt per letter. */
 const word = (str: string, x: number, y: number, size = 10) => ({ str, transform: [size, 0, 0, size, x, y], width: str.length * size * 0.5, height: size });
