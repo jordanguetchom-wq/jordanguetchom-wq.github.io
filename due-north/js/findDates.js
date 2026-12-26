@@ -230,7 +230,7 @@ export function findTimes(text, loose = false) {
 }
 /** Give each date the time written beside it, if there is one, and stretch the hit to cover both. */
 export function attachTimes(text, hits, loose) {
-    const joins = /^[\s,;:()@|–—-]*(?:(?:due|by|at|before|from|no later than|on|starting|of)[\s,:(]*)*$/i;
+    const joins = /^[\s,.;:()@|–—-]*(?:(?:due|by|at|before|from|no later than|on|starting|of)[\s,:(]*)*$/i;
     const used = new Set();
     const times = findTimes(text, loose);
     for (const after of [true, false])

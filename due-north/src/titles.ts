@@ -63,7 +63,7 @@ export function titleOf(text: string, isColumn: boolean, thing: Thing, start: nu
   let tail = plain(masked.slice(thing.end, end)).split(/[\u0001;•]|\bdue\b|\bdeadline\b/i)[0]
     .replace(/(?:[\s,;:(–—-]|\b(?:on|this|next|(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?)\b\.?)+$/i, "");
   if (tail.length > 42 || !/[a-z0-9]/i.test(tail)) tail = "";
-  let lead = plain(masked.slice(start, thing.at)).split(/\u0001|[,;:/|•–—]|\bdue\b/i).at(-1)!.replace(/^[\s\d.)*-]+/, "");
+  let lead = plain(masked.slice(start, thing.at)).split(/\u0001|[,;:/|•–—]|\bdue\b/i).at(-1)!.replace(/^[\s\d.)*-]+/, "").replace(/^(?:complete|finish|submit)\s+/i, "");
   if (/\d/.test(thing.text) || lead.trim().split(/\s+/).length > 3 || /\b(?:week|wk|the|and|of|for|to|your|our)\b/i.test(lead)) lead = "";
   return closeBracket(tidyTitle(`${lead}${name}${tail}`));
 }

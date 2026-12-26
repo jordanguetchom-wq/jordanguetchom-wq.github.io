@@ -15,10 +15,15 @@ export function agree(a, b) {
 }
 /** Words that split one project into separate things to hand in. */
 const STAGES = new Set("draft proposal presentation report poster outline milestone progress abstract demo prototype memo paper essay revision redo part bonus practice reply".split(" "));
+/** "4.3 1" for "Sec 4.3 Pt 1". */
+const partOf = (title) => [...title.matchAll(/\b\d+\.\d+\b|\b(?:pt|part)\.?\s*(\d+)/gi)].map((m) => m[1] ?? m[0]).join(" ");
 /** Are these the same piece of work? Only makes sense inside one class. */
 export function sameThing(a, b) {
     const x = identify(a.title), y = identify(b.title);
     if (x.type !== y.type)
+        return false;
+    const [p, q] = [partOf(a.title), partOf(b.title)];
+    if (p && q && p !== q)
         return false;
     const sameDay = a.due !== null && b.due !== null && dayOf(a.due) === dayOf(b.due);
     const stages = (words) => words.map((w) => w.replace(/ies$/, "y").replace(/s$/, "")).filter((w) => STAGES.has(w) && !(x.type === "lab" && w === "report")).sort().join(" ");

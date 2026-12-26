@@ -41,7 +41,9 @@ export function countWeeks(lines: WeekLine[], dayOne: Day): TermWeeks {
 
 const NUMBERS = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen".split(" ");
 const ORDINALS = "first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth".split(" ");
-const toNumber = (word: string) => (/^\d/.test(word) ? parseInt(word) : (NUMBERS.indexOf(word.toLowerCase()) + 1) || ORDINALS.indexOf(word.toLowerCase()) + 1);
+/** "3" or "three" */
+export const WEEK_NUMBER = `(?:\\d{1,2}|${NUMBERS.join("|")})`;
+export const toNumber = (word: string) => (/^\d/.test(word) ? parseInt(word) : (NUMBERS.indexOf(word.toLowerCase()) + 1) || ORDINALS.indexOf(word.toLowerCase()) + 1);
 
 /** "Friday of", "the end of", or nothing. */
 const LEAD = `(?:\\b(?:${WEEKDAY}(?:\\s+(?:night|evening|morning|afternoon))?|(?:the\\s+)?(end|close|start|beginning))(?:\\s+(?:of|in|during)\\s+|\\s*[,(]\\s*|\\s+)(?:the\\s+)?)?`;

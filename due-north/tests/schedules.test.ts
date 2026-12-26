@@ -248,3 +248,78 @@ test("a long line doesn't swallow the list under it", () => {
   assert.deepEqual(got(r), ["Discussion Board Initial Entry | 2027-01-14", "Chapter Quiz | 2027-01-17"]);
   assert.equal(r.found[0].quote, "Thursday Jan 14: Week 1 Discussion Board Initial Entry Due");
 });
+
+test("'Assignment due:' is a label, not the name of the work", () => {
+  const r = syllabus("Week 6 (Week of Feb 15)\n\nChapter 5: The Harbor\n\nAssignment Due: Chapter 5 discussion post due Sunday, February 21st (11:59 pm)\n\nWeek 7 (Week of Feb 22)\n\nChapter 6: The Mill\n\nDue: Chapter 6 Quiz, by Sunday, February 28th (11:59 pm)");
+  assert.deepEqual(got(r), ["Chapter 5 discussion post | 2027-02-21T23:59", "Chapter 6 Quiz | 2027-02-28T23:59"]);
+});
+
+test("a due line with a name of its own doesn't take the heading above it", () => {
+  const r = syllabus("Week 3 (Week of Jan 25)\n\nChapter 2: Tall Ships\nDue: Chapter 2 Discussion, by Sunday, January 31st (11:59 pm)");
+  assert.deepEqual(got(r), ["Chapter 2 Discussion | 2027-01-31T23:59"]);
+});
+
+test("weeks numbered in words, with the class days in brackets", () => {
+  const r = syllabus("Week Two – (January 18 & 20): Early Farms\nQUIZ 1\nWeek Three – (January 25 & 27): Holiday/The Mill\nQUIZ 2\nWeek Four – (February 1 & 3): The Articles of the Harbor Congress.\nQUIZ 3");
+  assert.deepEqual(got(r), ["QUIZ 1 | 2027-01-18", "QUIZ 2 | 2027-01-25", "QUIZ 3 | 2027-02-01"]);
+});
+
+test("dates written 1.14 in a date column", () => {
+  const r = syllabus("Week\tDates\tTopics\n1\t1.12\tIntroduction\n1\t1.14\tWater; Quiz\n2\t1.19\tBuffers\n3\t1.26\tEXAM I");
+  assert.deepEqual(got(r), ["Quiz | 2027-01-14", "EXAM I | 2027-01-26"]);
+});
+
+test("days of the week as labels inside one week's cell", () => {
+  const r = syllabus("Week\tDate\tTopics/Due Dates\n2\tJanuary 18 – January 22\tEarly Farms; Assignments Due:; • M: ---; • W: Complete reading assignment and quiz #1 on Canvas before 10:00am; • F: Lab Report 1\n3\tJanuary 25 – January 29\tEssay Exam #1; Assignments Due:; • M: Review Part 1; • F: Essay Exam #1 in class");
+  assert.deepEqual(ticked(r), ["Quiz #1 | 2027-01-20T10:00", "Reading assignment | 2027-01-20", "Lab Report 1 | 2027-01-22", "Essay Exam #1 | 2027-01-29"]);
+});
+
+test("a clock time after the full stop that follows a date", () => {
+  const r = syllabus("Exam #1 (tentative; covers Ch 1/2/3):\nMonday February 8, 2027. 4:00 p.m.-5:50 p.m. Classroom 187");
+  assert.equal(r.found[0].due, "2027-02-08T16:00");
+});
+
+test("names and dates in turn, each on its own line", () => {
+  const r = syllabus("Midterm Exam #1 (Schedule is subject to change):\n\nFeb. 23, 2027, 10:00am-11:20am, Room D201\n\nMidterm Exam #2 (Schedule is subject to change):\n\nApr. 13, 2027, 10:00am-11:20am, Room D201\n\nFinal Exam (official schedule):\n\nMay 6, 2027, 8:00am-10:00am, Room D201");
+  assert.deepEqual(r.found.map((f) => f.due), ["2027-02-23T10:00", "2027-04-13T10:00", "2027-05-06T08:00"]);
+});
+
+test("an exam is on the row's date, not the date something else in the cell is due", () => {
+  const r = syllabus("Date\tTopic\nFeb 9\tI: Exam #2 (Ch. 5, 9-11); II: Energy; O: Lecture #8 Quiz. Other activities [Online activities due by 7:45am on Feb 15]");
+  assert.ok(got(r).some((t) => /^Exam #2.*2027-02-09/.test(t)), got(r).join());
+});
+
+test("a post-quiz, and 'deadline for'", () => {
+  const r = syllabus("Date\tTopic\n1/26\tPre-Post Quiz #1 Due\n\nYou can earn a point (deadline for journal summary: Friday, April 16th at 5 PM).");
+  assert.ok(got(r).some((t) => /Quiz #1 \| 2027-01-26/.test(t)), got(r).join());
+  assert.ok(got(r).some((t) => /journal summary \| 2027-04-16T17:00/i.test(t)), got(r).join());
+});
+
+test("lists after a label like 'Portal Due:' on a dated line", () => {
+  const r = syllabus("Wednesday 1/20/2027 1180 Material to Cover: 1.2: Simple interest Portal Due: Sec 1.1 Pt 1\n\nFriday 1/22/2027 Portal Due: Fractions Quiz, Properties of Numbers Quiz Material to Cover: 1.3: Exponents");
+  assert.deepEqual(got(r), ["Sec 1.1 Pt 1 | 2027-01-20", "Fractions Quiz | 2027-01-22", "Properties of Numbers Quiz | 2027-01-22"]);
+});
+
+test("an example in a sentence isn't a deadline", () => {
+  assert.deepEqual(got(syllabus("Five quizzes will be assigned (for example, you will have a quiz assigned for Week 4 on Chapter 3).")), []);
+});
+
+test("a dated line that wraps in the middle of its due list", () => {
+  const r = syllabus("Friday 1/22/2027 Portal Due: Fractions Quiz, Properties of Numbers Quiz Due in Canvas:\nIntroduce yourself post\n\nMonday 1/25/2027 1180 Material to Cover: 2.5: Applied systems of linear equations Portal\nDue: Sec 2.4\n\nTuesday 1/26/2027");
+  assert.deepEqual(got(r), ["Fractions Quiz | 2027-01-22", "Properties of Numbers Quiz | 2027-01-22", "Introduce yourself post | 2027-01-22", "Sec 2.4 | 2027-01-25"]);
+});
+
+test("a day off, a work session and the label 'Assignments Due:' aren't work", () => {
+  const r = syllabus("Week\tDate\tTopics/Due Dates\n2\tJanuary 18 – January 22\tEarly Farms; Assignments Due:; • M: Labor Day, No Class; • W: Quiz #1; • F: Review/HW session\n3\tJanuary 25 – January 29\tThe Mill; Assignments Due:; • M: --");
+  assert.deepEqual(ticked(r), ["Quiz #1 | 2027-01-20"]);
+});
+
+test("a quiz on its own line under a long week title", () => {
+  const r = syllabus("Week Twelve – (March 29 & 31): Farming in the Mid-19th Century/The Harbor Movement and a Divided\nTown\n\nQUIZ 9\n\nWeek Thirteen – (April 5 & 7): The Mill\n\nQUIZ 10");
+  assert.deepEqual(got(r), ["QUIZ 9 | 2027-03-29", "QUIZ 10 | 2027-04-05"]);
+});
+
+test("parts and section numbers keep things apart", () => {
+  const r = syllabus("Wednesday 1/20/2027 Due in Canvas: Sec 4.3 Pt 1, Sec 4.3 Pt 2, Sec 4.4");
+  assert.deepEqual(got(r), ["Sec 4.3 Pt 1 | 2027-01-20", "Sec 4.3 Pt 2 | 2027-01-20", "Sec 4.4 | 2027-01-20"]);
+});

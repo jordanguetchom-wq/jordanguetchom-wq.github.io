@@ -14,6 +14,8 @@ export interface Column {
   time?: string;
   /** Its numbers count weeks, not lectures. */
   isWeeks?: boolean;
+  /** "Topics/Due Dates": what class is about and what's due, in the same column. */
+  isMixed?: boolean;
 }
 
 /** The columns of a table, from its headings. Null if this isn't a row of headings, or if none of them is about dates. */
@@ -41,6 +43,6 @@ export function readHeadings(headings: string[]): Column[] | null {
       : noun || /^(?:assessments?|activit(?:y|ies)|graded\s+work|to\s?-?do)$/i.test(c) ? "work"
       : /topic|content|subject|material|chapter|section|reading|notes?|description|lecture|agenda|activit|plan\b/i.test(c) ? "topic" : null;
     const isWork = role === "due" || role === "work";
-    return { role, noun, isWeeks: /^(?:weeks?|wk)\.?\s*#?$/i.test(c), weekday: isWork ? weekday : undefined, time: isWork ? times[i]?.time : undefined };
+    return { role, noun, isWeeks: /^(?:weeks?|wk)\.?\s*#?$/i.test(c), isMixed: role === "due" && /\b(?:topics?|content|lectures?|materials?)\b/i.test(c), weekday: isWork ? weekday : undefined, time: isWork ? times[i]?.time : undefined };
   });
 }

@@ -15,6 +15,7 @@ export function clean(text: string): string {
   return text.normalize("NFKC").replace(/\r\n?|[\u2028\u2029\f\v]/g, "\n").replace(/[\u00ad\u200b-\u200d\ufeff]/g, "").replace(/[\uf0b7\uf0a7▪●◦■►➢]/g, "•")
     .replace(/[ \t]*(?:\.[ \t]?){5,}[ \t]*/g, "\t") // "Final exam ........ 30%"
     .replace(/^[ \t]*(?:page\s+\d{1,3}(?:\s*(?:of|\/)\s*\d{1,3})?|\d{1,3}\s+of\s+\d{1,3})[ \t]*(?:\n|$)/gim, "") // "Page 3 of 7" in the middle of a table
+    .replace(/^([ \t]*)(?:(?:assignments?|homework|work)[ \t]+)?due:[ \t]+(?!(?:by|on|at|before|the|(?:sun|mon|tue|wed|thu|fri|sat|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*)\b)([a-z][^\n\t]{4,80}?),?[ \t]+(?:due(?:[ \t]+by)?|by)\b/gim, "$1$2 due") // "Assignment due: Chapter 5 post, by Sunday"
     .replace(/^([ \t]*(?:[•*o–-]|\d{1,2}[.)]|[a-z][.)]))[ ]*\t+/gm, "$1 "); // a bullet isn't a table cell
 }
 
@@ -64,7 +65,10 @@ export function toBlocks(text: string): Row[][] {
         /(?:\b(?:on|by|at|the|is|are|and|or|of|to|for|before|from|with|an?|in|be|(?:is|are|be)\s+due)|,)\s*$/i.test(last) || /^\s*[a-z]/.test(line)
         || (/(?:sun|mon|tues|wednes|thurs|fri|satur)day$/i.test(last) && (CALENDAR_WORD.test(line) || /^\s*\d/.test(line)))
         || (lines[n - 1].length > 60 && lines[n - 1].length > widest * 0.75 && !isEntry(line) && !/[.:;!?]\s*$/.test(last) && !(A_DATE.test(last) && A_DATE.test(line)) && !findThings(line).some((t) => t.at < 3)));
-      if (cutOff) joined[joined.length - 1] = `${last!.trimEnd()} ${line.trim()}`; else joined.push(line);
+      // "Fri 1/22 Topic: sorting. Due in Canvas:" and then the list on the next line
+      const inList = last !== undefined && STARTS_WITH_DATE.test(last) && !/^\s*(?:•|week\b)/i.test(line) && !STARTS_WITH_DATE.test(line) && !`${last}${line}`.includes("\t")
+        && (lines[n - 1].length > 60 || /:\s*$/.test(last)) && (/\bdue\b[^:]{0,14}:/i.test(last) || /^\s*due\b[^:]{0,14}:/i.test(line));
+      if (cutOff || inList) joined[joined.length - 1] = `${last!.trimEnd()} ${line.trim()}`; else joined.push(line);
     }
     let isTable = false;
     blocks.push(joined.flatMap((line) => {
@@ -82,8 +86,9 @@ export function toBlocks(text: string): Row[][] {
 
 /** A name on one line and its date on the next, like "Final exam" over "Monday, May 3, 7:30 PM". Put them on one line. */
 function joinNamesToDates(blocks: Row[][]): Row[][] {
-  const isDate = (r: Row) => r.cells.length === 1 && STARTS_WITH_DATE.test(r.raw) && !/[a-z]{3}/i.test(r.raw.replace(/\([^)]*\)/g, "").replace(/\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mon|tue|wed|thu|fri|sat|sun)[a-z]*|noon|midnight|and\b/gi, ""));
-  const isName = (r: Row) => r.cells.length === 1 && !A_DATE.test(r.raw) && r.raw.split(/\s+/).length < 9 && !/[.;,]$/.test(r.raw) && findThings(r.raw).length > 0;
+  const isDate = (r: Row) => r.cells.length === 1 && STARTS_WITH_DATE.test(r.raw) && !/[a-z]{3}/i.test(r.raw.replace(/\([^)]*\)|\b(?:class)?room\s+\S+/gi, "").replace(/\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mon|tue|wed|thu|fri|sat|sun)[a-z]*|noon|midnight|and\b/gi, ""));
+  const plain = (r: Row) => r.raw.replace(/\([^)]*\)/g, "").trim(); // "Exam 1 (covers chapters 1/2/3)"
+  const isName = (r: Row) => r.cells.length === 1 && !A_DATE.test(plain(r)) && plain(r).split(/\s+/).length < 9 && !/[.;,]$/.test(r.raw) && findThings(plain(r)).length > 0;
   const join = (name: Row, date: Row): Row => { const raw = `${name.raw.replace(/[\s:]+$/, "")}: ${date.raw}`; return { cells: [raw], raw }; };
   const out: Row[][] = [];
   for (const block of blocks) {

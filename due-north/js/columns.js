@@ -29,6 +29,6 @@ export function readHeadings(headings) {
                         : noun || /^(?:assessments?|activit(?:y|ies)|graded\s+work|to\s?-?do)$/i.test(c) ? "work"
                             : /topic|content|subject|material|chapter|section|reading|notes?|description|lecture|agenda|activit|plan\b/i.test(c) ? "topic" : null;
         const isWork = role === "due" || role === "work";
-        return { role, noun, isWeeks: /^(?:weeks?|wk)\.?\s*#?$/i.test(c), weekday: isWork ? weekday : undefined, time: isWork ? times[i]?.time : undefined };
+        return { role, noun, isWeeks: /^(?:weeks?|wk)\.?\s*#?$/i.test(c), isMixed: role === "due" && /\b(?:topics?|content|lectures?|materials?)\b/i.test(c), weekday: isWork ? weekday : undefined, time: isWork ? times[i]?.time : undefined };
     });
 }
