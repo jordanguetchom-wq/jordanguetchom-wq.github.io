@@ -3,7 +3,7 @@ import { addDays, makeDay, mondayOf, weekday } from "./days.js";
 import { SCALE } from "./grades.js";
 import { tidyCourseName } from "./brightspace.js";
 import { dueOf, newId, sameThing } from "./match.js";
-import { findCourse } from "./quickAdd.js";
+import { pickClass } from "./sameClass.js";
 /** How many colours there are for classes. */
 export const COLOURS = 8;
 /** Most US terms start on a Monday in mid January, May or late August. It's only a starting guess. */
@@ -160,7 +160,7 @@ export function merge(mine, theirs) {
     for (const c of theirs.courses) {
         if (mine.courses.some((m) => m.id === c.id))
             continue;
-        const twin = findCourse(c.name, mine.courses.filter((m) => !theirs.courses.some((t) => t.id === m.id)))?.course;
+        const twin = pickClass(c.name, mine.courses.filter((m) => !theirs.courses.some((t) => t.id === m.id)));
         if (twin)
             sameId.set(c.id, twin.id);
     }

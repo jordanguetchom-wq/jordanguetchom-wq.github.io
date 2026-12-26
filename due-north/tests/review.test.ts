@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { clashOf, dueOf } from "../src/match.js";
-import { applyLines, classFor, classInFile, fromBrightspace, fromReading, looksLikeEmail, nameFor, reviewLines, type Line } from "../src/review.js";
+import { applyLines, classFor, classInFile, fromBrightspace, fromReading, looksLikeEmail, nameFor, remember, reviewLines, type Line } from "../src/review.js";
 import { addCourse, emptyState, removeTask, type State } from "../src/state.js";
 import type { Reading } from "../src/readText.js";
 
@@ -83,10 +83,34 @@ test("something that vanished from Brightspace is pointed out and only removed i
 
 test("works out which class a syllabus is for", () => {
   const { state, id } = base();
-  assert.deepEqual(classFor("Syllabus\nME 3310 Thermodynamics\nSpring 2027", state.courses), { id });
-  assert.deepEqual(classFor("Department of Physics\nPHYS 232-02: Physics II, Spring 2027\nProf. Doe", state.courses), { name: "PHYS 232 Physics II" });
-  assert.deepEqual(classFor("Subject: homework\n\nthe thermo homework is moved to Friday", state.courses), { id });
-  assert.deepEqual(classFor("Hi all, the homework is due Friday.", state.courses), {});
+  assert.deepEqual(classFor("Syllabus\nME 3310 Thermodynamics\nSpring 2027", state, "syllabus"), { pick: id, name: "ME 3310 Thermodynamics" });
+  assert.deepEqual(classFor("Department of Physics\nPHYS 232-02: Physics II, Spring 2027\nProf. Doe", state, "syllabus"), { pick: "new", name: "PHYS 232 Physics II" });
+  assert.deepEqual(classFor("Subject: homework\n\nthe thermo homework is moved to Friday", state, "email"), { pick: id, name: "" });
+  assert.deepEqual(classFor("Hi all, the homework is due Friday.", state, "email"), { pick: "ask", name: "" });
+  assert.deepEqual(classFor("Hi all, the homework is due Friday.", emptyState(NOW), "email"), { pick: "new", name: "" });
+});
+
+test("a class typed in during setup is matched to its syllabus and to Brightspace", () => {
+  const { state, course } = addCourse(emptyState(NOW), "Heat Transfer", NOW), id = course.id, label = "ME 4420-01 Heat Transfer Spring 2027";
+  assert.deepEqual(classFor("Spring 2027\nME 4420: Heat Transfer\nProf. Doe", state, "syllabus"), { pick: id, name: "ME 4420 Heat Transfer" });
+  assert.equal(classFor("ME 4420\nHeat Transfer\nSpring 2027", state, "syllabus").pick, id, "the title can be on the next line");
+  assert.equal(classInFile(label, [event("HW 1", "2027-01-20", { course: label })], state, NOW), id);
+});
+
+test("it asks when a file could be for a class it only knows by nickname", () => {
+  const { state, course } = addCourse(emptyState(NOW), "Heat", NOW);
+  assert.deepEqual(classFor("ME 4450 Machine Design\nPrerequisite: Heat Transfer", state, "syllabus"), { pick: "ask", name: "ME 4450 Machine Design" }, "a prerequisite isn't the class");
+  assert.deepEqual(classFor("Subject: ME 4420 HW 3 is moved to Friday", state, "email"), { pick: "ask", name: "ME 4420" });
+  const taught = { ...state, courses: [remember(course, "ME 4420")] };
+  assert.equal(classFor("Subject: ME 4420 HW 3 is moved to Friday", taught, "email").pick, course.id, "once told, it remembers the code");
+  assert.equal(classFor("ME 4450 Machine Design\nPrerequisite: Heat Transfer", taught, "syllabus").pick, "new", "nothing on the list could be this one");
+  assert.deepEqual(remember(taught.courses[0], "ME 9999").labels, ["ME 4420"], "a class keeps the code it has");
+  assert.deepEqual(remember(course, "Heat Transfer").labels, [], "only a code is worth remembering");
+});
+
+test("a lab with a Brightspace class of its own isn't mixed into the lecture", () => {
+  const { state } = addCourse(emptyState(NOW), "PHYS 232 Physics II", NOW), lab = "PHYS 233-01 Physics Lab Spring 2027";
+  assert.equal(classInFile(lab, [event("Lab 1", "2027-01-20", { course: lab })], state, NOW), "new");
 });
 
 test("tells a pasted email from a pasted syllabus", () => {

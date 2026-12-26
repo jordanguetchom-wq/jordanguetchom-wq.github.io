@@ -4,7 +4,7 @@ import { addDays, makeDay, mondayOf, weekday, type Day, type When } from "./days
 import { SCALE } from "./grades.js";
 import { tidyCourseName } from "./brightspace.js";
 import { dueOf, newId, sameThing } from "./match.js";
-import { findCourse } from "./quickAdd.js";
+import { pickClass } from "./sameClass.js";
 import type { Category, Course, From, GradeBook, Grip, Kind, Plan, Source, Task } from "./types.js";
 
 export interface Term { name: string; start: Day; end: Day }
@@ -171,7 +171,7 @@ export function merge(mine: State, theirs: State): State {
   const sameId = new Map<string, string>();
   for (const c of theirs.courses) {
     if (mine.courses.some((m) => m.id === c.id)) continue;
-    const twin = findCourse(c.name, mine.courses.filter((m) => !theirs.courses.some((t) => t.id === m.id)))?.course;
+    const twin = pickClass(c.name, mine.courses.filter((m) => !theirs.courses.some((t) => t.id === m.id)));
     if (twin) sameId.set(c.id, twin.id);
   }
   const mineById = new Map(mine.courses.map((c) => [c.id, c]));

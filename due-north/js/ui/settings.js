@@ -1,14 +1,14 @@
-// The Classes screen: the classes themselves, term dates, phone reminders and backups.
+// The Settings screen: your classes, the semester dates, reminders and backups.
 import { h, useState } from "../../vendor/preact.js";
 import { toCalendar } from "../calendarOut.js";
 import { sayDay } from "../days.js";
 import { dueOf } from "../match.js";
 import { addCourse, COLOURS, emptyState, fromBackup, merge, patch, removeCourse, toBackup } from "../state.js";
-import { DayInput, Dialog, Field, colourOf, plural } from "./parts.js";
+import { DayInput, Dialog, Field, Icon, Top, colourNumber, colourOf, plural } from "./parts.js";
 import { InstallTip } from "./install.js";
 import { saveFile } from "./files.js";
 import { change, useApp } from "./store.js";
-export function ClassesScreen({ open }) {
+export function SettingsScreen({ open }) {
     const { state, today } = useApp(), [name, setName] = useState(""), [editing, setEditing] = useState(null), [reminders, setReminders] = useState(false);
     const [backup, setBackup] = useState(null), [problem, setProblem] = useState(""), [clearing, setClearing] = useState(false), year = today.slice(0, 4);
     const add = () => { if (name.trim()) {
@@ -25,40 +25,43 @@ export function ClassesScreen({ open }) {
         setProblem(e.message);
     } };
     const editee = state.courses.find((c) => c.id === editing);
-    return (h("div", { class: "classes" },
-        h("header", { class: "top" },
-            h("h1", null, "Classes"),
-            state.courses.length > 0 && h("button", { onClick: open.check }, "Weekly check")),
-        state.sample && h("div", { class: "notice" },
-            h("span", null, "These are made up. Clear them when you're ready for your own."),
-            h("button", { class: "strong", onClick: () => change(() => emptyState(today), "Made-up semester cleared") }, "Clear the made-up semester")),
-        h("ul", { class: "courses" }, state.courses.map((c) => {
-            const mine = state.tasks.filter((t) => t.course === c.id), left = mine.filter((t) => !t.done);
-            return h("li", { key: c.id, class: "class", style: colourOf(c) },
-                h("div", null,
-                    h("b", null, c.name),
-                    h("small", null,
-                        left.length ? `${left.length} to do` : "Nothing to do",
-                        left.some((t) => !dueOf(t)) && `, ${left.filter((t) => !dueOf(t)).length} with no date`,
-                        c.checked && `, checked ${sayDay(c.checked, year)}`)),
-                h("button", { onClick: () => setEditing(c.id), "aria-label": `Edit ${c.name}` }, "Edit"));
-        })),
-        h("form", { class: "pair", onSubmit: (e) => { e.preventDefault(); add(); } },
-            h("input", { type: "text", "aria-label": "New class", placeholder: "ME 310 Thermodynamics", value: name, onInput: (e) => setName(e.currentTarget.value) }),
-            h("button", { disabled: !name.trim() }, "Add class")),
+    return (h("div", { class: "settings" },
+        h(Top, { title: "Settings" }),
         h("section", { class: "group" },
-            h("h2", null, "This term"),
+            h("h2", null, "Your classes"),
+            h("ul", { class: "courses" }, state.courses.map((c) => {
+                const mine = state.tasks.filter((t) => t.course === c.id), left = mine.filter((t) => !t.done);
+                return h("li", { key: c.id, style: colourOf(c) },
+                    h("button", { onClick: () => setEditing(c.id), "aria-label": `Edit ${c.name}` },
+                        h("i", null),
+                        h("span", { class: "words" },
+                            h("b", null, c.name),
+                            h("small", null,
+                                left.length ? `${left.length} to do` : "Nothing to do",
+                                left.some((t) => !dueOf(t)) && `, ${left.filter((t) => !dueOf(t)).length} with no date`,
+                                c.checked && `, checked ${sayDay(c.checked, year)}`)),
+                        h(Icon, { name: "pencil-simple-bold" })));
+            })),
+            h("form", { class: "pair", onSubmit: (e) => { e.preventDefault(); add(); } },
+                h("input", { type: "text", "aria-label": "New class", placeholder: "ME 310 Thermodynamics", value: name, onInput: (e) => setName(e.currentTarget.value) }),
+                h("button", { disabled: !name.trim() }, "Add class")),
+            state.courses.length > 0 && h("p", null,
+                h("button", { onClick: open.check },
+                    h(Icon, { name: "list-checks" }),
+                    "Do a check-up of every class"))),
+        h("section", { class: "group" },
+            h("h2", null, "This semester"),
             h("div", { class: "grid" },
                 h("div", { class: "field" },
                     h("span", null, "First day"),
-                    h(DayInput, { label: "First day of term", value: state.term.start, onPick: (d) => d && setTerm({ start: d }) })),
+                    h(DayInput, { label: "First day of classes", value: state.term.start, onPick: (d) => d && setTerm({ start: d }) })),
                 h("div", { class: "field" },
                     h("span", null, "Last day"),
-                    h(DayInput, { label: "Last day of term", value: state.term.end, onPick: (d) => d && setTerm({ end: d }) }))),
+                    h(DayInput, { label: "Last day of classes", value: state.term.end, onPick: (d) => d && setTerm({ end: d }) }))),
             h("p", { class: "grey" }, "\"Week 5\" and dates with no year are worked out from these.")),
         h("section", { class: "group" },
-            h("h2", null, "Reminders on your phone"),
-            h("p", null, "This app can't buzz your phone when it's closed. Your phone's calendar can, so send your deadlines there."),
+            h("h2", null, "Reminders"),
+            h("p", null, "A website can't buzz your phone while it's closed. Your phone's calendar can, so send your due dates there."),
             h("p", null,
                 h("button", { disabled: !state.tasks.some((t) => !t.done && dueOf(t)), onClick: () => setReminders(true) }, "Send to my calendar"))),
         h("section", { class: "group" },
@@ -107,14 +110,14 @@ export function ClassesScreen({ open }) {
 function CourseSheet({ course, count, onClose }) {
     const [removing, setRemoving] = useState(false), edit = (more) => change((s) => ({ ...s, courses: patch(s.courses, course.id, more) }));
     const remove = (keep) => { change((s) => removeCourse(s, course.id, keep), `Removed ${course.name}`); onClose(); };
-    return (h(Dialog, { title: "Class", onClose: onClose },
+    return (h(Dialog, { title: course.name, course: course, onClose: onClose },
         h(Field, { label: "Name" },
             h("input", { type: "text", value: course.name, onChange: (e) => edit({ name: e.currentTarget.value.trim() || course.name }) })),
         h(Field, { label: "Short name", hint: "Shown on the list, and what you can type in the box." },
             h("input", { type: "text", maxLength: 20, value: course.short, onChange: (e) => edit({ short: e.currentTarget.value.trim() || course.short }) })),
         h("div", { class: "field" },
             h("span", null, "Colour"),
-            h("div", { class: "swatches", role: "radiogroup", "aria-label": "Colour" }, Array.from({ length: COLOURS }, (_, i) => h("button", { type: "button", key: i, role: "radio", "aria-checked": course.colour === i, "aria-label": ["Blue", "Orange", "Teal", "Yellow", "Pink", "Green", "Purple", "Grey"][i], style: { "--c": `var(--c${i})` }, onClick: () => edit({ colour: i }) })))),
+            h("div", { class: "swatches", role: "radiogroup", "aria-label": "Colour" }, Array.from({ length: COLOURS }, (_, i) => h("button", { type: "button", key: i, role: "radio", "aria-checked": course.colour === i, "aria-label": ["Blue", "Orange", "Teal", "Yellow", "Pink", "Green", "Purple", "Gold"][i], style: colourNumber(i), onClick: () => edit({ colour: i }) })))),
         removing ? h("div", { class: "notice bad stack" },
             h("p", null, count ? `It has ${plural(count, "task")}. Remove those too?` : `Remove ${course.name}?`),
             h("p", { class: "buttons" },

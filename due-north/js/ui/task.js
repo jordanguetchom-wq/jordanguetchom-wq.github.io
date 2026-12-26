@@ -1,10 +1,10 @@
 // Everything about one task. Changes save as you make them.
 import { h, Fragment, useState } from "../../vendor/preact.js";
-import { sayDay, sayWhen, sayShort, sortKey } from "../days.js";
+import { sayDay, sayDue, sayWhen, sayShort, sortKey } from "../days.js";
 import { clashOf, dueOf, newId, setDate, settle } from "../match.js";
 import { patch, removeTask } from "../state.js";
 import { USUAL_HOURS } from "../weeks.js";
-import { ClassSelect, DayInput, Dialog, FROM, Field, KIND, NumberInput, Tick, WhenInput } from "./parts.js";
+import { ClassSelect, DayInput, Dialog, FROM, FROM_ICON, Field, Icon, KIND, KIND_ICON, NumberInput, Tick, WhenInput } from "./parts.js";
 import { change, useApp } from "./store.js";
 export function TaskSheet({ id, onClose }) {
     const { state, today } = useApp(), task = state.tasks.find((t) => t.id === id);
@@ -15,23 +15,32 @@ export function TaskSheet({ id, onClose }) {
     // "Quiz" every Friday is a task for each week. Offer to delete the rest along with this one.
     const later = task.done ? [] : state.tasks.filter((t) => t.title === task.title && t.course === task.course && !t.done && sortKey(dueOf(t)) >= sortKey(dueOf(task)));
     const clash = clashOf(task), named = task.sources.filter((s) => s.from !== "you" || s.due);
-    return (h(Dialog, { title: KIND[task.kind], onClose: onClose, foot: h(Fragment, null,
-            h("button", { class: "danger", onClick: () => { change((s) => removeTask(s, id), `Deleted ${task.title}`); onClose(); } }, "Delete"),
-            h("button", { class: "strong", onClick: () => { edit({ done: task.done ? null : Date.now() }); onClose(); } }, task.done ? "Not done after all" : "Mark as done")) },
+    return (h(Dialog, { title: task.title, course: state.courses.find((c) => c.id === task.course), icon: KIND_ICON[task.kind], onClose: onClose, foot: h(Fragment, null,
+            h("button", { class: "danger", onClick: () => { change((s) => removeTask(s, id), `Deleted ${task.title}`); onClose(); } },
+                h(Icon, { name: "trash-bold" }),
+                "Delete"),
+            h("button", { class: "strong", onClick: () => { change((s) => ({ ...s, tasks: patch(s.tasks, id, { done: task.done ? null : Date.now() }) }), task.done ? undefined : `Done: ${task.title}`); onClose(); } }, task.done ? "Not done after all" : h(Fragment, null,
+                h(Icon, { name: "check-bold" }),
+                "Mark as done"))) },
         h(Field, { label: "Name" },
             h("input", { type: "text", value: task.title, onChange: (e) => { const title = e.currentTarget.value.trim(); if (title)
                     edit({ title });
                 else
                     e.currentTarget.value = task.title; } })),
         clash && (h("div", { class: "notice bad stack" },
-            h("p", null, "Two places disagree. Which one is right?"),
+            h("p", null,
+                h("b", null, "Two places disagree. Which one is right?")),
             clash.map((d) => h("button", { key: d.due, onClick: () => swap(settle(task, d.due), `${task.title} is due ${sayWhen(d.due, year)}`) },
                 sayWhen(d.due, year),
                 h("small", null, d.sources.map((s) => FROM[s.from]).join(", ") || "Your choice"))))),
         h("div", { class: "field" },
-            h("span", null, "Due"),
+            h("span", null,
+                "Due",
+                dueOf(task) && h("b", null,
+                    " ",
+                    sayDue(dueOf(task), today))),
             h(WhenInput, { value: dueOf(task), onPick: (due) => swap(setDate(task, due, today)) }),
-            !dueOf(task) && h("small", null, "It stays under No due date yet until you add one.")),
+            !dueOf(task) && h("small", null, "It waits under \"No due date yet\" until you add one.")),
         h("div", { class: "grid" },
             h(Field, { label: "Class" },
                 h(ClassSelect, { courses: state.courses, value: task.course ?? "", onPick: (v) => edit({ course: v || null }) })),
@@ -40,7 +49,9 @@ export function TaskSheet({ id, onClose }) {
             h(Field, { label: "Hours it takes", hint: task.hours === null ? `Guessing ${USUAL_HOURS[task.kind]}` : undefined },
                 h(NumberInput, { label: "Hours it takes", value: task.hours, max: 200, placeholder: String(USUAL_HOURS[task.kind]), onSet: (hours) => edit({ hours }) }))),
         task.kind === "exam" && h("p", null,
-            h("a", { class: "button", href: "#exams", onClick: onClose }, "Plan the studying")),
+            h("a", { class: "button wide", href: "#exams", onClick: onClose },
+                h(Icon, { name: "brain" }),
+                "Plan the studying")),
         h(Steps, { task: task, edit: edit }),
         h(Field, { label: "Notes" },
             h("textarea", { rows: 3, value: task.note, onInput: (e) => edit({ note: e.currentTarget.value }) })),
@@ -48,7 +59,9 @@ export function TaskSheet({ id, onClose }) {
             h("h3", null, "Where the date came from"),
             named.map((s, i) => (h("div", { key: i },
                 h("p", null,
-                    h("span", { class: "tag" }, FROM[s.from]),
+                    h("span", { class: "tag" },
+                        h(Icon, { name: FROM_ICON[s.from] }),
+                        FROM[s.from]),
                     " ",
                     h("b", null, s.due ? sayWhen(s.due, year) : "No date given"),
                     " ",
@@ -86,7 +99,8 @@ function Steps({ task, edit }) {
                 else
                     e.currentTarget.value = s.title; } }),
             h(DayInput, { label: `Date for ${s.title}`, value: s.due, onPick: (due) => set(s.id, { due }) }),
-            h("button", { class: "quiet", "aria-label": `Remove ${s.title}`, onClick: () => edit({ steps: task.steps.filter((x) => x.id !== s.id) }) }, "\u00D7"))))),
+            h("button", { class: "round", "aria-label": `Remove ${s.title}`, onClick: () => edit({ steps: task.steps.filter((x) => x.id !== s.id) }) },
+                h(Icon, { name: "x-bold" })))))),
         h("form", { class: "pair", onSubmit: (e) => { e.preventDefault(); add(); } },
             h("input", { type: "text", "aria-label": "New step", placeholder: "Outline, first draft...", value: name, onInput: (e) => setName(e.currentTarget.value) }),
             h("button", { disabled: !name.trim() }, "Add step"))));

@@ -1,12 +1,12 @@
 // The weekly check: one class at a time, a minute or two in all.
-import { h, Fragment, useState } from "../../vendor/preact.js";
+import { h, useState } from "../../vendor/preact.js";
 import { weeklyCheck } from "../check.js";
 import { sayWhen, sayShort } from "../days.js";
 import { clashOf, dueOf } from "../match.js";
 import { movedLately, readAgo } from "../list.js";
 import { patch } from "../state.js";
-import { QuickAdd } from "./due.js";
-import { Dialog, colourOf } from "./parts.js";
+import { AddOne } from "./add.js";
+import { Dialog, Icon } from "./parts.js";
 import { change, show, useApp } from "./store.js";
 export function CheckSheet({ open, onClose }) {
     const { state, today } = useApp(), [at, setAt] = useState(0), year = today.slice(0, 4);
@@ -33,16 +33,17 @@ export function CheckSheet({ open, onClose }) {
         h("h3", { class: bad ? "bad" : "" }, title),
         h("ul", { class: "short" }, tasks.map((t) => line(t, note(t)))));
     const wasMoved = (t) => { const was = movedLately(t, today); return was ? `Was ${sayWhen(was, year)}` : null; };
-    return (h(Dialog, { title: `Weekly check, ${at + 1} of ${start.length}`, onClose: onClose, foot: h(Fragment, null,
-            at > 0 && h("button", { onClick: () => setAt(at - 1) }, "Back"),
-            h("button", { class: "strong", onClick: next }, isLast ? "Looks right, finish" : "Looks right, next class")) },
-        h("h2", { class: "class big", style: colourOf(c.course) }, c.course.name),
+    return (h(Dialog, { title: c.course.name, course: c.course, onClose: onClose, onBack: at > 0 ? () => setAt(at - 1) : undefined, foot: h("button", { class: "strong wide", onClick: next },
+            h(Icon, { name: "check-bold" }),
+            isLast ? "Looks right, finish" : "Looks right, next class") },
+        h("p", { class: "steps", role: "img", "aria-label": `Class ${at + 1} of ${start.length}` }, start.map((id, i) => h("i", { key: id, class: i <= at ? "on" : "" }))),
+        h("p", null, "Does this match what your prof has said?"),
         at === 0 && h("p", { class: "notice" },
             h("span", null,
                 ago ? `Brightspace was last read ${ago}.` : "You haven't added your Brightspace calendar yet.",
                 " A fresh file catches anything that moved."),
             " ",
-            h("button", { onClick: () => { onClose(); open.add(); } }, ago ? "Read it again" : "Add it")),
+            h("button", { onClick: () => { onClose(); open.add({ view: "brightspace" }); } }, ago ? "Read it again" : "Add it")),
         c.quiet && h("p", { class: "notice bad" },
             h("span", null,
                 "Nothing is due in the next two weeks",
@@ -56,7 +57,7 @@ export function CheckSheet({ open, onClose }) {
         block("Still no due date", c.undated),
         h("section", { class: "group" },
             h("h3", null, "Something missing?"),
-            h(QuickAdd, { id: "quick-check", course: c.course.id })),
+            h(AddOne, { key: c.course.id, id: "missing", course: c.course.id })),
         c.course.checked && h("p", { class: "grey" },
             "Last checked ",
             sayShort(c.course.checked),

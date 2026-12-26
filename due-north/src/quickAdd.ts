@@ -60,7 +60,7 @@ export function tidyTitle(text: string): string {
       .replace(/(?:[\s,;:|•*(–—-]+|\s(?:is|are|will be|must be)?\s*(?:due(?:\s+date)?|by|on|at|for|in|before|and|is|are|the))$/i, "")
       .replace(/^(?:due|by|on|at|for|before)$/i, "").trim();
   }
-  return t && t[0].toUpperCase() + t.slice(1);
+  return t && (t[0].toUpperCase() + t.slice(1)).replace(/\bhw(?=\s?#?\d|\s|$)/gi, "HW");
 }
 
 const cut = (text: string, at: number, end: number) => `${text.slice(0, at)} ${text.slice(end)}`;

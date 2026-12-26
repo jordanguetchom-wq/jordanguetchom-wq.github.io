@@ -1,11 +1,39 @@
 // Small pieces used on several screens.
-import { h, Fragment, useEffect, useRef } from "../../vendor/preact.js";
+import { h, useEffect, useRef, useState } from "../../vendor/preact.js";
 import { timeOf, dayOf, when } from "../days.js";
+import { ICONS } from "./icons.js";
 import { hush, useApp } from "./store.js";
 export const FROM = { brightspace: "Brightspace", syllabus: "Syllabus", email: "Email", you: "Typed in" };
 export const KIND = { homework: "Homework", quiz: "Quiz", exam: "Exam", project: "Project or paper", lab: "Lab", reading: "Reading", other: "Something else" };
+export const KIND_ICON = { homework: "pencil-simple", quiz: "question", exam: "graduation-cap", project: "folder-open", lab: "flask", reading: "book-open", other: "push-pin" };
+export const FROM_ICON = { brightspace: "calendar-dots", syllabus: "file-text", email: "envelope-simple", you: "keyboard" };
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-export const colourOf = (c) => ({ "--c": c ? `var(--c${c.colour})` : "var(--grey)" });
+/** A class wears its colour in four parts: the bright one, a deep one for big areas, and what to write on each. */
+export const colourNumber = (n) => ({ "--c": `var(--c${n})`, "--on": `var(--on${n})`, "--deep": `var(--d${n})`, "--on-deep": `var(--od${n})` });
+export const colourOf = (c) => colourNumber(c ? c.colour : "x");
+export const Icon = ({ name }) => h("svg", { class: "icon", viewBox: "0 0 256 256", "aria-hidden": "true" },
+    h("path", { d: ICONS[name] }));
+/** An icon on a solid square of colour. */
+export const Tile = ({ icon }) => h("span", { class: "tile" },
+    h(Icon, { name: icon }));
+/** The title at the top of a screen. On a phone the gear lives here, since the bar at the bottom is full. */
+export function Top({ title, back, children }) {
+    return (h("header", { class: "top" },
+        back && h("a", { class: "round", href: back[0], "aria-label": back[1] },
+            h(Icon, { name: "caret-left-bold" })),
+        h("h1", null, title),
+        children,
+        h(Gear, null)));
+}
+export const Gear = () => h("a", { class: "round gear", href: "#settings", "aria-label": "Settings" },
+    h(Icon, { name: "gear-six" }));
+/** What a screen shows when there's nothing on it yet: what goes here, and the button that starts it. */
+export function Empty({ icon, title, children }) {
+    return h("div", { class: "empty" },
+        h(Tile, { icon: icon }),
+        h("h2", null, title),
+        children);
+}
 /** A class, always as colour and name together. */
 export function ClassTag({ course }) {
     return course ? h("span", { class: "class", style: colourOf(course) }, course.short) : null;
@@ -20,12 +48,16 @@ export function Dialog(p) {
         d.addEventListener("close", show);
         return () => { d.removeEventListener("close", show); d.close(); };
     }, []);
-    return (h("dialog", { ref: box, class: p.wide ? "wide" : "", "aria-label": p.title, onCancel: (e) => { e.preventDefault(); p.onClose(); }, onPointerDown: (e) => { pressed.current = e.target; }, onClick: (e) => { if (e.target === box.current && pressed.current === box.current && !p.hold)
+    return (h("dialog", { ref: box, class: p.wide ? "wide" : "", style: colourOf(p.course), "aria-label": p.title, onCancel: (e) => { e.preventDefault(); (p.onBack ?? p.onClose)(); }, onPointerDown: (e) => { pressed.current = e.target; }, onClick: (e) => { if (e.target === box.current && pressed.current === box.current && !p.hold)
             p.onClose(); } },
         h("div", { class: "sheet" },
-            h("header", null,
+            h("header", { class: p.course ? "band" : "" },
+                p.onBack && h("button", { class: "round", "aria-label": "Back", onClick: p.onBack },
+                    h(Icon, { name: "caret-left-bold" })),
+                p.icon && h(Tile, { icon: p.icon }),
                 h("h2", null, p.title),
-                h("button", { class: "quiet", onClick: p.onClose }, "Close")),
+                h("button", { class: "round", "aria-label": "Close", onClick: p.onClose },
+                    h(Icon, { name: "x-bold" }))),
             h("div", { class: "body" }, p.children),
             h(Message, null),
             p.foot && h("footer", null, p.foot))));
@@ -35,8 +67,9 @@ export function Message() {
     const { toast } = useApp();
     return h("div", { class: "toast", role: "status" }, toast && h("p", null,
         h("span", null, toast.text),
-        toast.undo && h("button", { onClick: toast.undo }, "Undo"),
-        h("button", { "aria-label": "Dismiss", onClick: hush }, "\u00D7")));
+        toast.undo && h("button", { class: "undo", onClick: toast.undo }, "Undo"),
+        h("button", { class: "round", "aria-label": "Dismiss", onClick: hush },
+            h(Icon, { name: "x-bold" }))));
 }
 export function Field({ label, hint, children }) {
     return h("label", { class: "field" },
@@ -87,12 +120,14 @@ export function ClassSelect({ courses, value, onPick, none = "No class", label =
         courses.map((c) => h("option", { key: c.id, value: c.id }, c.name)),
         more?.map(([v, text]) => h("option", { key: v, value: v }, text))));
 }
-/** The round button that ticks something off. */
-export function Tick({ done, onClick, name }) {
-    return h("button", { class: "tick", "aria-label": done ? `Mark ${name} as not done` : `Mark ${name} as done`, "aria-pressed": done, onClick: onClick },
-        h("i", null));
-}
-export function Sources({ task }) {
-    const names = [...new Set(task.sources.filter((s) => s.due !== null || task.sources.length === 1).map((s) => FROM[s.from]))];
-    return h(Fragment, null, names.map((n) => h("span", { class: "tag", key: n }, n)));
+/** Ticks something off. It fills in first, and the row leaves a moment later, so it's clear what happened. */
+export function Tick({ done, onClick, name, words }) {
+    const [filled, setFilled] = useState(false), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const press = () => { if (done || still)
+        return onClick(); if (filled)
+        return; setFilled(true); setTimeout(() => { setFilled(false); onClick(); }, 380); };
+    return (h("button", { class: `${words ? "finish" : "tick"}${filled ? " filled" : ""}`, "aria-label": done ? `Mark ${name} as not done` : `Mark ${name} as done`, "aria-pressed": done, onClick: press },
+        h("i", null,
+            h(Icon, { name: "check-bold" })),
+        words));
 }

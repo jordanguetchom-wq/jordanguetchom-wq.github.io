@@ -90,3 +90,11 @@ test("a class name that's also part of the title stays in the title", () => {
   assert.deepEqual(read("programming homework 4 Jan 30"), ["Homework 4", "cs", "2027-01-30"]);
   assert.deepEqual(read("programming Jan 30"), ["", "cs", "2027-01-30"], "only a class and a date still needs a name");
 });
+
+test("typed in lowercase, HW stays HW", () => {
+  const title = (text: string) => readQuick(text, { today: NOW, term: TERM, courses }).title;
+  assert.equal(title("thermo hw 6 tomorrow"), "HW 6");
+  assert.equal(title("hw friday"), "HW");
+  assert.equal(title("redo hw4 friday"), "Redo HW4");
+  assert.equal(title("thermo quiz 2 friday"), "Quiz 2");
+});

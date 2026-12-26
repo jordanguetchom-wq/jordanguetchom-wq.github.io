@@ -1,20 +1,22 @@
 // The Exams screen: what's coming, and a study plan for each one.
 import { h, Fragment, useMemo, useState } from "../../vendor/preact.js";
-import { addDays, daysBetween, listDay, sayDay, sayTime, sayWhen, timeOf, WEEKDAYS } from "../days.js";
+import { addDays, daysBetween, listDay, sayDay, sayDue, sayWhen, WEEKDAYS } from "../days.js";
 import { clashOf, dueOf, newId } from "../match.js";
 import { makePlan, minutesOn } from "../plan.js";
 import { patch } from "../state.js";
-import { DaysLeft } from "./due.js";
-import { ClassTag, DayInput, Dialog, Field, Tick, plural } from "./parts.js";
+import { DayInput, Dialog, Empty, Field, Icon, Tick, Top, colourOf, plural } from "./parts.js";
 import { change, useApp } from "./store.js";
 export function ExamsScreen({ open }) {
     const { state, today } = useApp(), [planning, setPlanning] = useState(null);
     const exams = state.tasks.filter((t) => t.kind === "exam" && !t.done).sort((a, b) => (dueOf(a) ?? "9999").localeCompare(dueOf(b) ?? "9999"));
     const ahead = exams.filter((t) => { const d = dueOf(t); return !d || listDay(d) >= today; }), over = exams.filter((t) => !ahead.includes(t));
     return (h("div", { class: "exams" },
-        h("header", { class: "top" },
-            h("h1", null, "Exams")),
-        !ahead.length && h("p", { class: "empty" }, "No exams on your list. Add one from the Due screen, like \"Thermo midterm Feb 12 2pm\", and it shows up here to plan for."),
+        h(Top, { title: "Exams" }, ahead.length > 0 && h("button", { onClick: () => open.add({ kind: "exam" }) },
+            h(Icon, { name: "plus-bold" }),
+            "Add an exam")),
+        !ahead.length && h(Empty, { icon: "graduation-cap", title: "No exams yet" },
+            h("p", null, "Add one and it counts down the days, then spreads your studying around everything else that's due."),
+            h("button", { class: "strong", onClick: () => open.add({ kind: "exam" }) }, "Add an exam")),
         over.length > 0 && h("p", { class: "notice" },
             h("span", null, over.length === 1 ? `${over[0].title} has passed.` : `${over.length} exams have passed.`),
             " ",
@@ -26,49 +28,56 @@ export function ExamsScreen({ open }) {
         planning && h(Planner, { key: planning, task: state.tasks.find((t) => t.id === planning), onClose: () => setPlanning(null) })));
 }
 function Exam({ task, plan, today, open, onPlan }) {
-    const { state } = useApp(), due = dueOf(task), day = due && listDay(due), time = due && timeOf(due), [all, setAll] = useState(false);
+    const { state } = useApp(), due = dueOf(task), day = due && listDay(due), days = day ? daysBetween(today, day) : null, [all, setAll] = useState(false);
     const left = plan?.sessions.filter((x) => !x.done) ?? [], missed = left.filter((x) => x.day < today), late = day ? left.filter((x) => x.day >= day) : [];
-    const coming = left.filter((x) => x.day >= today), shown = all ? coming : coming.slice(0, 4);
+    const coming = left.filter((x) => x.day >= today), shown = all ? coming : coming.slice(0, 3), finished = plan ? plan.sessions.length - left.length : 0;
     const replan = () => change((s) => ({ ...s, plans: s.plans.map((p) => (p.id === plan.id ? build(s.tasks, s.plans, task, { ...p, start: today }).plan : p)) }), "Study plan redone from today");
-    return (h("section", { class: "exam" },
-        h("div", { class: "day" },
-            day ? h(DaysLeft, { day: day, today: today }) : h("p", { class: "left" },
-                h("b", null, "?"),
-                h("span", null, "No date yet")),
-            h("div", null,
-                h("h2", null,
-                    h("button", { class: "title", onClick: () => open.task(task.id) }, task.title)),
-                h("p", { class: "meta" },
-                    h(ClassTag, { course: state.courses.find((c) => c.id === task.course) }),
-                    time && h("span", null, sayTime(time)),
-                    plan && h("span", null,
-                        plan.sessions.length - left.length,
+    return (h("section", { class: "exam", style: colourOf(state.courses.find((c) => c.id === task.course)) },
+        h("h2", null,
+            h("button", { class: "face", onClick: () => open.task(task.id) },
+                h("span", { class: "count" },
+                    h("b", null, days === null ? "?" : days),
+                    h("small", null, days === null ? "no date" : days === 0 ? "today" : days === 1 ? "day" : "days")),
+                h("span", { class: "words" },
+                    h("b", { class: "title" }, task.title),
+                    h("span", null, state.courses.find((c) => c.id === task.course)?.short),
+                    h("span", null, due ? sayDue(due, today) : "Press to add the date")))),
+        h("div", { class: "plan" },
+            clashOf(task) && h("p", { class: "notice bad" },
+                h("span", null, "Two places disagree about the date."),
+                " ",
+                h("button", { onClick: () => open.task(task.id) }, "Pick one")),
+            (missed.length > 0 || late.length > 0) && h("p", { class: "notice" },
+                h("span", null, late.length ? "The exam is earlier than this plan expected." : `${plural(missed.length, "session")} got missed.`),
+                " ",
+                h("button", { onClick: replan }, "Re-plan from today")),
+            plan && plan.sessions.length > 0 && h(Fragment, null,
+                h("p", { class: "far-along" },
+                    h("b", null,
+                        finished,
                         " of ",
-                        plural(plan.sessions.length, "session"),
+                        plural(plan.sessions.length, "study session"),
                         " done")),
-                clashOf(task) && h("p", { class: "bad" },
-                    "Two places disagree about the date. ",
-                    h("button", { class: "link", onClick: () => open.task(task.id) }, "Settle it")),
-                (missed.length > 0 || late.length > 0) && h("p", { class: "notice" },
-                    h("span", null, late.length ? "The exam is earlier than this plan expected." : `${plural(missed.length, "session")} got missed.`),
-                    " ",
-                    h("button", { onClick: replan }, "Re-plan from today")),
-                plan && coming.length > 0 && h("ul", { class: "rows sessions" }, shown.map((x) => h(SessionLine, { key: x.id, plan: plan, session: x, today: today }))),
-                coming.length > 4 && h("button", { class: "link", onClick: () => setAll(!all) }, all ? "Show fewer" : `Show all ${coming.length}`),
-                day && day > today && h("p", null,
-                    h("button", { class: plan ? "" : "strong", onClick: onPlan }, plan ? "Change the plan" : "Make a study plan"))))));
+                h("span", { class: "progress" },
+                    h("i", { style: { width: `${(finished / plan.sessions.length) * 100}%` } }))),
+            plan && coming.length > 0 && h("ul", { class: "sessions" }, shown.map((x) => h(SessionLine, { key: x.id, plan: plan, session: x, today: today }))),
+            h("p", { class: "buttons" },
+                day && day > today && h("button", { class: plan || days > 28 ? "" : "strong", onClick: onPlan }, plan ? "Change the plan" : h(Fragment, null,
+                    h(Icon, { name: "brain" }),
+                    "Make a study plan")),
+                coming.length > 3 && h("button", { class: "link", onClick: () => setAll(!all) }, all ? "Show fewer" : `Show all ${coming.length}`)))));
 }
 function SessionLine({ plan, session: x, today }) {
     const tick = () => change((s) => ({ ...s, plans: patch(s.plans, plan.id, { sessions: plan.sessions.map((y) => (y.id === x.id ? { ...y, done: true } : y)) }) }), `Done: ${x.title}`);
     return h("li", null,
         h(Tick, { done: false, name: x.title, onClick: tick }),
-        h("div", null,
-            h("span", { class: "title" }, x.title),
-            h("time", null,
+        h("span", { class: "words" },
+            h("b", null, x.title),
+            h("small", null,
+                sayDue(x.day, today),
+                ", ",
                 x.minutes,
-                " min"),
-            h("p", { class: "meta" },
-                h("span", null, x.day === today ? "Today" : sayDay(x.day, today.slice(0, 4))))));
+                " min")));
 }
 /** Work out the sessions for a plan, keeping the ones already done. */
 function build(tasks, plans, task, plan) {
@@ -93,7 +102,7 @@ function Planner({ task, onClose }) {
     const made = useMemo(() => build(state.tasks, state.plans, task, plan), [plan]);
     const days = [...new Set(made.plan.sessions.map((x) => x.day))], total = made.plan.sessions.reduce((sum, x) => sum + x.minutes, 0);
     const missing = made.left.filter((l) => l.visit === 1), fewer = made.left.length - missing.length;
-    return (h(Dialog, { title: `Study for ${task.title}`, wide: true, hold: true, onClose: onClose, foot: h(Fragment, null,
+    return (h(Dialog, { title: `Study for ${task.title}`, course: state.courses.find((c) => c.id === task.course), icon: "brain", wide: true, hold: true, onClose: onClose, foot: h(Fragment, null,
             state.plans.some((p) => p.task === task.id) && h("button", { class: "danger", onClick: () => { change((s) => ({ ...s, plans: s.plans.filter((p) => p.task !== task.id) }), "Study plan deleted"); onClose(); } }, "Delete the plan"),
             h("button", { class: "strong", disabled: !plan.topics.length && !text.trim(), onClick: save }, "Save the plan")) },
         h("p", null,
@@ -102,7 +111,7 @@ function Planner({ task, onClose }) {
             sayWhen(dueOf(task), year),
             "."),
         h("section", { class: "group" },
-            h("h3", null, "What's on it?"),
+            h("h3", null, "What's on the exam?"),
             h("form", { class: "pair", onSubmit: (e) => { e.preventDefault(); add(); } },
                 h("textarea", { rows: plan.topics.length ? 1 : 3, "aria-label": "Topics", placeholder: plan.topics.length ? "Another topic" : "One topic per line", value: text, onInput: (e) => setText(e.currentTarget.value) }),
                 h("button", { disabled: !text.trim() }, "Add")),
@@ -113,7 +122,8 @@ function Planner({ task, onClose }) {
                     else
                         e.currentTarget.value = t.name; } }),
                 h("div", { class: "choice", role: "radiogroup", "aria-label": `How well you know ${t.name}` }, [[1, "Shaky"], [2, "Okay"], [3, "Solid"]].map(([grip, name]) => h("button", { type: "button", key: grip, role: "radio", "aria-checked": t.grip === grip, onClick: () => setTopic(t.id, { grip }) }, name))),
-                h("button", { class: "quiet", "aria-label": `Remove ${t.name}`, onClick: () => set({ topics: plan.topics.filter((x) => x.id !== t.id) }) }, "\u00D7")))))),
+                h("button", { class: "round", "aria-label": `Remove ${t.name}`, onClick: () => set({ topics: plan.topics.filter((x) => x.id !== t.id) }) },
+                    h(Icon, { name: "x-bold" }))))))),
         h("div", { class: "grid" },
             h(Field, { label: "Most in one day" },
                 h("select", { value: plan.perDay, onChange: (e) => set({ perDay: +e.currentTarget.value }) }, [30, 45, 60, 90, 120, 180].map((m) => h("option", { key: m, value: m }, m < 60 ? `${m} minutes` : m === 60 ? "1 hour" : `${m / 60} hours`)))),

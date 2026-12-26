@@ -5,13 +5,14 @@
   "type": "module",
   "description": "Every due date from every class in one list",
   "scripts": {
-    "build": "tsc -p . && node tools/offline-list.mjs",
+    "build": "node -e \"fs.rmSync('js', { recursive: true, force: true })\" && tsc -p . && node tools/offline-list.mjs",
     "test": "tsc -p tsconfig.test.json && node --test \"build-test/tests/**/*.test.js\"",
     "vendor": "node tools/vendor.mjs",
     "start": "npx --yes http-server . -p 8000 -c-1"
   },
   "dependencies": {
-    "@fontsource-variable/archivo": "5.3.1",
+    "@fontsource-variable/national-park": "6.0.0",
+    "@phosphor-icons/core": "2.1.1",
     "pdfjs-dist": "5.7.284",
     "preact": "10.29.8"
   },

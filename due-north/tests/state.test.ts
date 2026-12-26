@@ -101,6 +101,11 @@ test("merging two devices that were set up separately doesn't double everything"
   assert.ok(m.tasks.every((t) => t.course === m.courses[0].id));
 });
 
+test("merging keeps a lecture and its lab apart, and pairs a nickname with the full name", () => {
+  const mine = addCourse(addCourse(emptyState(NOW), "PHYS 232 Physics II", NOW).state, "Thermo", NOW).state, theirs = addCourse(addCourse(emptyState(NOW), "PHYS 233 Physics Lab", NOW).state, "ME 3310 Thermodynamics", NOW).state;
+  assert.equal(merge(mine, theirs).courses.length, 3);
+});
+
 test("merging into an empty app or the sample just takes the backup", () => {
   const { state } = base();
   assert.deepEqual(merge(emptyState(NOW), state).courses, state.courses);

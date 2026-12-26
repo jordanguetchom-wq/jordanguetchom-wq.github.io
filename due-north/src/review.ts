@@ -4,11 +4,12 @@
 import { listDay, type Day } from "./days.js";
 import { tidyCourseName, type BrightspaceItem } from "./brightspace.js";
 import { applyChange, dueOf, goneFrom, planImport, type Change, type Incoming } from "./match.js";
-import { courseCode, findCourse, readQuick, tidyTitle, type Named } from "./quickAdd.js";
+import { courseCode, findCourse, readQuick, tidyTitle } from "./quickAdd.js";
 import type { Reading } from "./readText.js";
+import { pickClass } from "./sameClass.js";
 import { removeTask, type State } from "./state.js";
 import { kindOf } from "./things.js";
-import type { From } from "./types.js";
+import type { Course, From } from "./types.js";
 
 /** Something found in a file. It has several items when it's weekly, one for each date. */
 export interface Candidate { items: Incoming[]; sure: boolean; checks: string[] }
@@ -58,7 +59,7 @@ export function classInFile(label: string, items: BrightspaceItem[], state: Stat
   const known = state.courses.find((c) => c.labels.includes(label));
   if (known) return known.id;
   if (state.ignored.includes(label)) return "skip";
-  return findCourse(label, state.courses)?.course.id ?? (isOldClass(label, items, state, today) ? "skip" : "new");
+  return pickClass(label, state.courses)?.id ?? (isOldClass(label, items, state, today) ? "skip" : "new");
 }
 
 /** Compare what was found with what's on the list. Nothing is changed yet. */
@@ -101,17 +102,24 @@ export function applyLines(state: State, lines: Line[], today: Day): { state: St
   return { state: s, counts };
 }
 
-/** Which class a syllabus or email is about: one on the list, or the name of a new one, or neither. */
-export function classFor(text: string, courses: Named[]): { id?: string; name?: string } {
-  const top = text.split("\n").filter((l) => l.trim()).slice(0, 25);
-  const line = top.find((l) => /\b[A-Z]{2,5}[\s-]?\d{3,4}[A-Z]?\b/.test(l) && courseCode(l));
-  const code = line && courseCode(line)!.join(" ").toUpperCase();
-  const known = code && courses.find((c) => [c.name, ...c.labels].some((n) => courseCode(n)?.join(" ").toUpperCase() === code));
-  if (known) return { id: known.id };
-  if (line) return { name: tidyCourseName(line.replace(/\t/g, " ")).name };
-  const found = findCourse(text.slice(0, 3000), courses);
-  return found ? { id: found.course.id } : {};
+const hasCode = (c: Course) => [c.name, ...c.labels].some(courseCode);
+
+/** Which class a syllabus or email is about: the id of one on the list, "new", or "ask" when it can't tell. The name is what the file calls it. */
+export function classFor(text: string, state: State, kind: "syllabus" | "email"): { pick: string; name: string } {
+  const top = text.split("\n").filter((l) => l.trim()).slice(0, 25), { courses } = state;
+  const at = top.findIndex((l) => /\b[A-Z]{2,5}[\s-]?\d{3,4}[A-Z]?\b/.test(l) && courseCode(l));
+  if (at < 0) return { pick: findCourse(text.slice(0, 3000), courses)?.course.id ?? (courses.length ? "ask" : "new"), name: "" };
+  const code = courseCode(top[at])!.join(" ").toUpperCase(), full = tidyCourseName(top[at].replace(/\t/g, " ")).name;
+  // In an email the code is usually in the middle of a sentence, so only the code itself can be trusted.
+  const name = kind === "email" ? code : full, title = full === code ? [top[at + 1], top[at - 1]] : [];
+  const known = [name, ...title].map((l) => l && pickClass(l, courses)).find(Boolean);
+  if (known) return { pick: known.id, name };
+  // A class that's only known by a nickname might be this one.
+  return { pick: courses.some((c) => !hasCode(c)) ? "ask" : "new", name };
 }
+
+/** Once it's settled which class a file is for, keep the course code from it, so the next file finds the class by itself. */
+export const remember = (c: Course, name: string): Course => (courseCode(name) && !hasCode(c) ? { ...c, labels: [...c.labels, name], updated: Date.now() } : c);
 
 /** Emails are short, or start like one. */
 export function looksLikeEmail(text: string): boolean {

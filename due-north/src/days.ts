@@ -57,3 +57,20 @@ export function sayLeft(n: number): string {
   if (n < 0) return `${-n} day${n === -1 ? "" : "s"} late`;
   return `in ${n} days`;
 }
+/** "Tonight at 11:59 PM", "Friday at 5:00 PM", "Mon, Jan 25" */
+export function sayDue(w: When, now: Day): string {
+  // Midnight belongs to the evening before it, so that's the day to name.
+  const day = listDay(w), time = timeOf(w), n = daysBetween(now, day);
+  const name = n === 0 ? (time === "00:00" || (time && time >= "18:00") ? "Tonight" : "Today") : n === 1 ? "Tomorrow" : n === -1 ? "Yesterday" : n > 1 && n < 7 ? WEEKDAYS[weekday(day)] : sayDay(day, now.slice(0, 4));
+  return time ? `${name} at ${time === "00:00" ? "midnight" : sayTime(time)}` : name;
+}
+/** "9 hours left", for the last 24 of them. Null if it's further off, or has no time. */
+export function timeLeft(w: When, now: Date): string | null {
+  if (!timeOf(w)) return null;
+  const [y, m, d] = dayOf(w).split("-").map(Number), [hour, minute] = timeOf(w)!.split(":").map(Number);
+  const left = Math.ceil((new Date(y, m - 1, d, hour, minute).getTime() - now.getTime()) / 60_000), say = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
+  if (left <= 0) return "time's up";
+  if (left > 24 * 60) return null;
+  if (left >= 180) return `${say(Math.round(left / 60), "hour")} left`;
+  return `${[left >= 60 && say(Math.floor(left / 60), "hour"), left % 60 && say(left % 60, "minute")].filter(Boolean).join(" ")} left`;
+}

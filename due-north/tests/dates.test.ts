@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addDays, daysBetween, listDay, makeDay, mondayOf, sayDay, sayLeft, sayTime, today, weekday } from "../src/days.js";
+import { addDays, daysBetween, listDay, makeDay, mondayOf, sayDay, sayDue, sayLeft, sayTime, timeLeft, today, weekday } from "../src/days.js";
 import { findDates, findTimes, isDayFirst, type DateRules } from "../src/findDates.js";
 
 // Friday, 15 January 2027. Spring term runs 11 January to 7 May.
@@ -175,4 +175,22 @@ test("quick typing: the end of the week, and next week", () => {
   assert.equal(read("essay due end of this week"), ">2027-01-15");
   assert.equal(read("essay due end of next week"), ">2027-01-22");
   assert.equal(read("essay due sometime next week"), "2027-01-18>2027-01-22");
+});
+
+test("due dates read the way you'd say them", () => {
+  const day = "2027-01-13", say = (w: string) => sayDue(w, day); // a Wednesday
+  assert.deepEqual(["2027-01-13T23:59", "2027-01-13T17:00", "2027-01-13", "2027-01-14T00:00", "2027-01-14T09:30", "2027-01-15T23:59", "2027-01-19", "2027-01-20T17:00", "2028-02-01", "2027-01-12T17:00", "2027-01-08"].map(say), [
+    "Tonight at 11:59 PM", "Today at 5:00 PM", "Today", "Tonight at midnight", "Tomorrow at 9:30 AM", "Friday at 11:59 PM", "Tuesday", "Wed, Jan 20 at 5:00 PM", "Tue, Feb 1, 2028", "Yesterday at 5:00 PM", "Fri, Jan 8"]);
+});
+
+test("counts down the last day", () => {
+  const at = (h: number, m = 0) => new Date(2027, 0, 13, h, m);
+  assert.equal(timeLeft("2027-01-13T23:59", at(15)), "9 hours left");
+  assert.equal(timeLeft("2027-01-13T17:00", at(15, 30)), "1 hour 30 minutes left");
+  assert.equal(timeLeft("2027-01-13T17:00", at(16)), "1 hour left");
+  assert.equal(timeLeft("2027-01-13T17:00", at(16, 59)), "1 minute left");
+  assert.equal(timeLeft("2027-01-13T17:00", at(17, 5)), "time's up");
+  assert.equal(timeLeft("2027-01-14T00:00", at(22)), "2 hours left");
+  assert.equal(timeLeft("2027-01-15T17:00", at(16)), null, "more than a day off");
+  assert.equal(timeLeft("2027-01-13", at(16)), null, "no time given");
 });

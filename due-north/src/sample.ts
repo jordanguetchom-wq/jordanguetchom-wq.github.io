@@ -27,6 +27,8 @@ export function sampleState(today: Day): State {
   // Finished
   add(statics, "HW 5: Equilibrium", "homework", [from("brightspace", day(-5, "23:59"))], { done: Date.now() - 6 * 86_400_000 });
   add(calc, "HW 4", "homework", [from("syllabus", day(-7))], { done: Date.now() - 7 * 86_400_000 });
+  add(physics, "Reading quiz 8", "quiz", [from("syllabus", day(0))], { done: Date.now() - 86_400_000 });
+  add(coding, "Worksheet 6", "homework", [from("brightspace", day(1, "23:59"))], { done: Date.now() - 3_600_000 });
   // Late, today and this week
   add(writing, "Reading response 3", "other", [from("syllabus", day(-1), line(day(-1), "Reading response 3 due"))]);
   add(calc, "HW 5: Partial derivatives", "homework", [from("brightspace", day(0, "23:59")), from("syllabus", day(0), line(day(0), "HW 5 due"))]);
