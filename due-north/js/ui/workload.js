@@ -47,7 +47,7 @@ export function WorkloadScreen({ open }) {
                     holds(shown) ? `${cap(holds(shown))}.` : "Nothing big.",
                     shown !== heavy && shown.heavy && ` ${advice(shown) ?? ""}`),
                 shown.hours > 0 && h(Split, { week: shown, courses: state.courses }),
-                h("ul", { class: "rows" }, shown.loads.map((l) => h(LoadCard, { key: l.id, load: l, task: state.tasks.find((t) => t.id === l.task), course: state.courses.find((c) => c.id === l.course), open: open, year: today.slice(0, 4) })))) : h("p", null, "Nothing on the list for this week.")),
+                h("ul", { class: "rows" }, shown.loads.map((l) => h(LoadCard, { key: l.id, load: l, task: state.tasks.find((t) => t.id === l.task), course: state.courses.find((c) => c.id === l.course), open: open, today: today })))) : h("p", null, "Nothing on the list for this week.")),
         h("p", { class: "grey" },
             "The hours are rough guesses: ",
             ["homework", "quiz", "lab", "exam", "project"].map((k) => `${KIND[k].toLowerCase()} ${USUAL_HOURS[k]}`).join(", "),
@@ -87,14 +87,14 @@ function Split({ week, courses }) {
             " ",
             sayHours(p.hours))))));
 }
-function LoadCard({ load, task, course, open, year }) {
+function LoadCard({ load, task, course, open, today }) {
     return (h("li", { class: "row", style: colourOf(course) },
         h("button", { class: "open", onClick: () => open.task(load.task) },
             h(Tile, { icon: load.what === "study" ? "brain" : load.what === "step" ? "flag-pennant" : KIND_ICON[task?.kind ?? "other"] }),
             h("span", { class: "words" },
                 h("b", { class: "title" }, load.title),
                 h("span", { class: "meta" },
-                    course?.short,
-                    h("span", null, sayDay(load.day, year)))),
+                    course && h("span", null, course.short),
+                    h("span", null, sayDay(load.day, today)))),
             h("span", { class: "takes" }, load.hours ? sayHours(load.hours) : "Exam"))));
 }

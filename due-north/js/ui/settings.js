@@ -12,7 +12,7 @@ import { saveFile } from "./files.js";
 import { change, useApp } from "./store.js";
 export function SettingsScreen({ open }) {
     const { state, today } = useApp(), [name, setName] = useState(""), [editing, setEditing] = useState(null), [reminders, setReminders] = useState(false);
-    const [backup, setBackup] = useState(null), [problem, setProblem] = useState(""), [clearing, setClearing] = useState(false), year = today.slice(0, 4);
+    const [backup, setBackup] = useState(null), [problem, setProblem] = useState(""), [clearing, setClearing] = useState(false);
     const add = () => { if (name.trim()) {
         change((s) => addCourse(s, name, today).state, `Added ${name.trim()}`);
         setName("");
@@ -41,7 +41,7 @@ export function SettingsScreen({ open }) {
                             h("small", null,
                                 left.length ? `${left.length} to do` : "Nothing to do",
                                 left.some((t) => !dueOf(t)) && `, ${left.filter((t) => !dueOf(t)).length} with no date`,
-                                c.checked && `, checked ${sayDay(c.checked, year)}`)),
+                                c.checked && `, checked ${sayDay(c.checked, today)}`)),
                         h(Icon, { name: "pencil-simple-bold" })));
             })),
             h("form", { class: "pair", onSubmit: (e) => { e.preventDefault(); add(); } },
@@ -74,7 +74,7 @@ export function SettingsScreen({ open }) {
                 "Everything is kept ",
                 phone ? "on this phone, and in its Google backup if you have that on" : "in this browser, on this device",
                 ". A backup file keeps it safe and moves it to your other devices.",
-                state.lastBackup && ` Last saved ${sayDay(state.lastBackup, year)}.`),
+                state.lastBackup && ` Last saved ${sayDay(state.lastBackup, today)}.`),
             h("p", { class: "buttons" },
                 h("button", { onClick: async () => { if (await saveFile(`due-north-backup-${today}.json`, toBackup(state, today), "application/json"))
                         change((s) => ({ ...s, lastBackup: today })); } }, "Save a backup"),

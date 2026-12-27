@@ -2,7 +2,7 @@
 import { addDays, daysBetween, listDay } from "./days.js";
 import { clashOf, dueOf } from "./match.js";
 export function checkIsDue(s, today) {
-    return s.courses.length > 0 && today <= s.term.end && s.courses.some((c) => daysBetween(c.checked ?? c.added, today) >= 7);
+    return s.courses.length > 0 && today >= s.term.start && today <= s.term.end && s.courses.some((c) => daysBetween(c.checked ?? c.added, today) >= 7);
 }
 export function weeklyCheck(s, today) {
     const horizon = addDays(today, 14), dayFor = (t) => { const due = dueOf(t); return due && listDay(due); };

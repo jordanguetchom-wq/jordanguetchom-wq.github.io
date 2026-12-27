@@ -9,7 +9,7 @@ import { AddOne } from "./add.js";
 import { Dialog, Icon } from "./parts.js";
 import { change, show, useApp } from "./store.js";
 export function CheckSheet({ open, onClose }) {
-    const { state, today } = useApp(), [at, setAt] = useState(0), year = today.slice(0, 4);
+    const { state, today } = useApp(), [at, setAt] = useState(0);
     const [start] = useState(() => state.courses.map((c) => c.id)); // the order stays put while ticking through
     const all = weeklyCheck(state, today), c = all.find((x) => x.course.id === start[at]);
     if (!c)
@@ -24,7 +24,7 @@ export function CheckSheet({ open, onClose }) {
         else
             setAt(at + 1);
     };
-    const when = (t) => clashOf(t)?.map((d) => sayWhen(d.due, year)).join(" or ") ?? (dueOf(t) ? sayWhen(dueOf(t), year) : "No due date yet");
+    const when = (t) => clashOf(t)?.map((d) => sayWhen(d.due, today)).join(" or ") ?? (dueOf(t) ? sayWhen(dueOf(t), today) : "No due date yet");
     const line = (t, note) => h("li", { key: t.id },
         h("button", { class: "title", onClick: () => open.task(t.id) }, t.title),
         h("span", null, when(t)),
@@ -32,7 +32,7 @@ export function CheckSheet({ open, onClose }) {
     const block = (title, tasks, bad = false, note = () => null) => tasks.length > 0 && h("section", { class: "group" },
         h("h3", { class: bad ? "bad" : "" }, title),
         h("ul", { class: "short" }, tasks.map((t) => line(t, note(t)))));
-    const wasMoved = (t) => { const was = movedLately(t, today); return was ? `Was ${sayWhen(was, year)}` : null; };
+    const wasMoved = (t) => { const was = movedLately(t, today); return was ? `Was ${sayWhen(was, today)}` : null; };
     return (h(Dialog, { title: c.course.name, course: c.course, onClose: onClose, onBack: at > 0 ? () => setAt(at - 1) : undefined, foot: h("button", { class: "strong wide", onClick: next },
             h(Icon, { name: "check-bold" }),
             isLast ? "Looks right, finish" : "Looks right, next class") },
@@ -47,7 +47,7 @@ export function CheckSheet({ open, onClose }) {
         c.quiet && h("p", { class: "notice bad" },
             h("span", null,
                 "Nothing is due in the next two weeks",
-                c.next ? `. The next thing is ${c.next.title}, ${sayWhen(dueOf(c.next), year)}` : ", or at any point after that",
+                c.next ? `. The next thing is ${c.next.title}, ${sayWhen(dueOf(c.next), today)}` : ", or at any point after that",
                 ". Does that sound right? If not, look at the syllabus or your last few emails from this class.")),
         block("Late", c.late, true),
         block("Two different dates", c.clashes, true),

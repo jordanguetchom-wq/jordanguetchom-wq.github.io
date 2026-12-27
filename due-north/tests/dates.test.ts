@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addDays, daysBetween, listDay, makeDay, mondayOf, sayDay, sayDue, sayLeft, sayTime, timeLeft, today, weekday } from "../src/days.js";
+import { addDays, daysBetween, listDay, makeDay, mondayOf, sayDay, sayDue, sayLeft, sayTime, sayWhen, timeLeft, today, weekday } from "../src/days.js";
 import { findDates, findTimes, isDayFirst, type DateRules } from "../src/findDates.js";
 
 // Friday, 15 January 2027. Spring term runs 11 January to 7 May.
@@ -20,6 +20,16 @@ test("day arithmetic", () => {
   assert.equal(mondayOf("2027-01-17"), "2027-01-11", "Sunday belongs to the week before");
   assert.equal(makeDay(2027, 2, 30), null);
   assert.equal(today(new Date(2027, 0, 15, 23, 50)), "2027-01-15", "late at night it is still today");
+});
+
+test("the year is only there when a date is far off", () => {
+  const now = "2026-12-27"; // next semester starts in two weeks
+  assert.equal(sayDay("2027-01-22", now), "Fri, Jan 22");
+  assert.equal(sayDay("2026-12-18", "2027-01-05"), "Fri, Dec 18");
+  assert.equal(sayDay("2027-08-30", now), "Mon, Aug 30, 2027");
+  assert.equal(sayDay("2026-01-22", now), "Thu, Jan 22, 2026", "last spring's, so it can't pass for next month's");
+  assert.equal(sayWhen("2027-01-22T23:59", now), "Fri, Jan 22, 11:59 PM");
+  assert.equal(sayDue("2027-01-22T23:59", now), "Fri, Jan 22 at 11:59 PM");
 });
 
 test("days and times in words", () => {

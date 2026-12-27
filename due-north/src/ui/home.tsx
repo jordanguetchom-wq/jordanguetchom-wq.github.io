@@ -55,7 +55,7 @@ export function HomeScreen({ open, id }: { open: Open; id: string | null }) {
           <section class="done">
             <h2><button class="fold" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}><Icon name={showDone ? "caret-down-bold" : "caret-right-bold"} />Finished ({done.length})</button></h2>
             {showDone && <ul class="rows">{done.map((t) => (
-              <li key={t.id} class="row" style={colourOf(state.courses.find((c) => c.id === t.course))}><button class="open" onClick={() => open.task(t.id)}><Tile icon={KIND_ICON[t.kind]} /><span class="words"><b class="title">{t.title}</b><span class="meta">{state.courses.find((c) => c.id === t.course)?.short ?? KIND[t.kind]}</span></span></button><Tick done name={t.title} onClick={() => tick(t)} /></li>))}</ul>}
+              <li key={t.id} class="row" style={colourOf(state.courses.find((c) => c.id === t.course))}><button class="open" onClick={() => open.task(t.id)}><Tile icon={KIND_ICON[t.kind]} /><span class="words"><b class="title">{t.title}</b><span class="meta"><span>{state.courses.find((c) => c.id === t.course)?.short ?? KIND[t.kind]}</span></span></span></button><Tick done name={t.title} onClick={() => tick(t)} /></li>))}</ul>}
           </section>
         )}
       </div>
@@ -93,7 +93,7 @@ function Fixes({ open, course }: { open: Open; course: Course | undefined }) {
 }
 
 function RowCard({ row, today, open, first, late }: { row: Row; today: Day; open: Open; first: boolean; late: boolean }) {
-  const { state } = useApp(), { task, step, due } = row, title = step ? step.title : task.title, course = state.courses.find((c) => c.id === task.course), year = today.slice(0, 4);
+  const { state } = useApp(), { task, step, due } = row, title = step ? step.title : task.title, course = state.courses.find((c) => c.id === task.course);
   const clash = step ? null : clashOf(task), moved = step || clash ? null : movedLately(task, today), time = due && timeOf(due), left = due && timeLeft(due, new Date()), isOver = left === "time's up" && listDay(due!) === today && todayIs() === today;
   const when = !due ? "" : late ? sayLeft(daysBetween(today, listDay(due))) : first ? sayDue(due, today) : time ? (time === "00:00" ? "Midnight" : sayTime(time)) : "";
   const finish = () => (step ? tickStep(row) : tick(task));
@@ -104,11 +104,11 @@ function RowCard({ row, today, open, first, late }: { row: Row; today: Day; open
         <span class="words">
           {first && <span class="next">Next up</span>}
           <b class="title">{title}</b>
-          <span class="meta">{course?.short ?? KIND[task.kind]}{when && <span class={late || isOver ? "bad" : ""}>{when}</span>}</span>
+          <span class="meta"><span>{course?.short ?? KIND[task.kind]}</span>{when && <span class={late || isOver ? "bad" : ""}>{when}</span>}</span>
           {step && <span class="extra">Step of {task.title}</span>}
           {!step && task.steps.length > 0 && <span class="extra">{task.steps.filter((s) => s.done).length} of {plural(task.steps.length, "step")} done</span>}
-          {clash && <span class="extra">{clash.map((d, i) => <Fragment key={i}>{i > 0 && ", "}{d.sources.length ? [...new Set(d.sources.map((s) => FROM[s.from]))].join(" and ") : "You"} says {sayWhen(d.due, year)}</Fragment>)}</span>}
-          {moved && <span class="extra">Moved from {sayWhen(moved, year)}</span>}
+          {clash && <span class="extra">{clash.map((d, i) => <Fragment key={i}>{i > 0 && ", "}{d.sources.length ? [...new Set(d.sources.map((s) => FROM[s.from]))].join(" and ") : "You"} says {sayWhen(d.due, today)}</Fragment>)}</span>}
+          {moved && <span class="extra">Moved from {sayWhen(moved, today)}</span>}
         </span>
       </button>
       {first ? <div class="acts"><Tick done={false} name={title} words="Mark as done" onClick={finish} />{left && !isOver && <span>{left}</span>}</div> : <Tick done={false} name={title} onClick={finish} />}
@@ -129,7 +129,7 @@ function StudyCard({ plan, task, session: x }: Study) {
   const finish = () => change((s) => ({ ...s, plans: patch(s.plans, plan.id, { sessions: plan.sessions.map((y) => (y.id === x.id ? { ...y, done: true } : y)) }) }), `Done: ${x.title}`);
   return (
     <li class="row" style={colourOf(course)}>
-      <a class="open" href="#exams"><Tile icon="brain" /><span class="words"><b class="title">Study {x.title}</b><span class="meta">{course?.short ?? "Study"}<span>{x.minutes} min for {task.title}</span></span></span></a>
+      <a class="open" href="#exams"><Tile icon="brain" /><span class="words"><b class="title">Study {x.title}</b><span class="meta"><span>{course?.short ?? "Study"}</span><span>{x.minutes} min for {task.title}</span></span></span></a>
       <Tick done={false} name={x.title} onClick={finish} />
     </li>
   );

@@ -7,7 +7,7 @@ plugins {
 
 // The screens are the website in the folder above. They're copied in on every build, so there's only one copy to change.
 val copyScreens = tasks.register<Sync>("copyScreens") {
-    from(rootDir.parentFile) { include("index.html", "style.css", "js/**", "vendor/*.js", "fonts/*.woff2", "icons/icon.svg") }
+    from(rootDir.parentFile) { include("index.html", "style.css", "js/**", "vendor/*.js", "vendor/LICENSES.txt", "fonts/*.woff2", "icons/icon.svg") }
     into(layout.buildDirectory.dir("screens/web"))
 }
 tasks.named("preBuild") { dependsOn(copyScreens) }

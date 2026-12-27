@@ -17,7 +17,7 @@ const GROUPS = {
     gone: ["Not on Brightspace any more", "Tick to take them off your list."], same: ["Already on your list", ""], ignored: ["You deleted these before", "Tick to bring them back."],
 };
 export function Review({ found, more, course: from, onDone, onClose, onBack, leaving, onStay }) {
-    const app = useApp(), today = app.today, year = today.slice(0, 4);
+    const app = useApp(), today = app.today;
     // Real work never gets mixed into the made-up semester.
     const [base] = useState(() => (app.state.sample ? emptyState(today) : app.state));
     const isCalendar = found.kind === "brightspace";
@@ -94,7 +94,7 @@ export function Review({ found, more, course: from, onDone, onClose, onBack, lea
         setExtra([...extra, { from: u, made: { sure: true, checks: [], items: [{ title, kind: kindOf(title), course: null, due: u.day, from: kind, where: found.where, quote: u.quote }] } }]);
     };
     const showUnused = (list) => h("ul", { class: "unused" }, list.map((u, i) => h("li", { key: i },
-        h("b", null, u.day ? sayDay(u.day, year) : "No date"),
+        h("b", null, u.day ? sayDay(u.day, today) : "No date"),
         h("blockquote", null, u.quote),
         h("button", { onClick: () => place(u) }, "Add it"))));
     return (h(Dialog, { title: found.where ?? `Pasted ${kind}`, wide: true, hold: true, onClose: onClose, onBack: onBack, foot: leaving
@@ -150,7 +150,7 @@ export function Review({ found, more, course: from, onDone, onClose, onBack, lea
             if (!mine.length)
                 return null;
             const classOf = (l) => (l.group === "different" ? draft.tasks.find((t) => t.id === l.changes.find((c) => c.what !== "same")?.task)?.course : isCalendar ? l.items[0].course : null);
-            const list = h("ul", { class: "lines" }, mine.map((l) => h(LineView, { key: l.id, line: l, year: year, course: draft.courses.find((c) => c.id === classOf(l)), colour: draft.courses.find((c) => c.id === l.items[0].course), classes: isCalendar ? draft.courses : [], edit: edits[l.id], isOpen: editing === l.id, onTick: (more) => tick(l.id, more), onEdit: (e) => { setEdits({ ...edits, [l.id]: { ...edits[l.id], ...e } }); if (l.group === "past" || l.group === "unsure")
+            const list = h("ul", { class: "lines" }, mine.map((l) => h(LineView, { key: l.id, line: l, today: today, course: draft.courses.find((c) => c.id === classOf(l)), colour: draft.courses.find((c) => c.id === l.items[0].course), classes: isCalendar ? draft.courses : [], edit: edits[l.id], isOpen: editing === l.id, onTick: (more) => tick(l.id, more), onEdit: (e) => { setEdits({ ...edits, [l.id]: { ...edits[l.id], ...e } }); if (l.group === "past" || l.group === "unsure")
                     tick(l.id, { on: true }); }, onOpen: () => setEditing(editing === l.id ? null : l.id) })));
             if (g === "same" || g === "ignored")
                 return h("details", { key: g },
@@ -210,15 +210,15 @@ function ClassPicker({ labels, picks, state, today, found, onPick }) {
                 h("small", null, about(l))),
             h(ClassSelect, { label: `Class for ${l || "items with no class"}`, courses: state.courses, value: picks[l], none: l ? null : "No class", more: [...(l ? [["new", "Add as a new class"]] : []), ["skip", "Leave out"]], onPick: (v) => onPick(l, v) })))))));
 }
-function LineView({ line, year, course, colour, classes, edit, isOpen, onTick, onEdit, onOpen }) {
+function LineView({ line, today, course, colour, classes, edit, isOpen, onTick, onEdit, onOpen }) {
     const item = line.items[0], main = line.changes.find((c) => c.what !== "same") ?? line.changes[0], many = line.items.length;
-    const says = (w) => (w ? sayWhen(w, year) : "no date"), canEdit = line.group !== "gone" && line.group !== "same";
+    const says = (w) => (w ? sayWhen(w, today) : "no date"), canEdit = line.group !== "gone" && line.group !== "same";
     return (h("li", { class: `${line.on ? "" : "off"}${isOpen ? " opened" : ""}`, style: colourOf(colour) },
         h("label", { class: "check" },
             h("input", { type: "checkbox", checked: line.on, disabled: line.group === "same", onChange: (e) => onTick({ on: e.currentTarget.checked }) }),
             h("span", null,
                 h("b", null, item.title),
-                h("span", { class: "due" }, many > 1 ? `${many} times, ${sayDay(line.items[0].due.slice(0, 10), year)} to ${sayDay(line.items.at(-1).due.slice(0, 10), year)}` : line.group === "different" ? "" : item.due ? sayWhen(item.due, year) : "No due date yet"))),
+                h("span", { class: "due" }, many > 1 ? `${many} times, ${sayDay(line.items[0].due.slice(0, 10), today)} to ${sayDay(line.items.at(-1).due.slice(0, 10), today)}` : line.group === "different" ? "" : item.due ? sayWhen(item.due, today) : "No due date yet"))),
         h("div", { class: "detail" },
             h(ClassTag, { course: course }),
             line.group === "different" && (main.what === "dated" ? h("p", null,

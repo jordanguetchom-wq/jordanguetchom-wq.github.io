@@ -84,10 +84,10 @@ function App() {
       {!isBare && (
         <nav aria-label="Screens">
           <a class="brand" href="#home"><img src="icons/icon.svg" alt="" width="40" height="40" />Due North</a>
-          {TABS.map(([key, name, icon]) => <a key={key} class={`tab to-${key}`} href={`#${key}`} aria-current={key === screen ? "page" : undefined}><i><Icon name={key === screen ? icon : `${icon}-bold` as IconName} /></i>{name}</a>)}
-          <button class="add" onClick={() => open.add()}><i><Icon name="plus-bold" /></i>Add</button>
+          {TABS.map(([key, name, icon]) => <a key={key} class={`tab to-${key}`} href={`#${key}`} aria-current={key === screen ? "page" : undefined}><i><Icon name={key === screen ? icon : `${icon}-bold` as IconName} /></i><span>{name}</span></a>)}
+          <button class="add" onClick={() => open.add()}><i><Icon name="plus-bold" /></i><span>Add</span></button>
           {state.courses.length > 0 && <div class="mine"><h2>Classes</h2>{state.courses.map((c) => <a key={c.id} class="class" style={colourOf(c)} href={`#home/${c.id}`} aria-current={screen === "home" && id === c.id ? "page" : undefined}>{c.short}</a>)}</div>}
-          <a class="tab to-settings" href="#settings" aria-current={screen === "settings" ? "page" : undefined}><i><Icon name={screen === "settings" ? "gear-six" : "gear-six-bold"} /></i>Settings</a>
+          <a class="tab to-settings" href="#settings" aria-current={screen === "settings" ? "page" : undefined}><i><Icon name={screen === "settings" ? "gear-six" : "gear-six-bold"} /></i><span>Settings</span></a>
         </nav>
       )}
       <main class={isBare ? "bare" : ""}>

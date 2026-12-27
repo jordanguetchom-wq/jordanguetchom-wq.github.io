@@ -74,7 +74,8 @@ export function HomeScreen({ open, id }) {
                         h(Tile, { icon: KIND_ICON[t.kind] }),
                         h("span", { class: "words" },
                             h("b", { class: "title" }, t.title),
-                            h("span", { class: "meta" }, state.courses.find((c) => c.id === t.course)?.short ?? KIND[t.kind]))),
+                            h("span", { class: "meta" },
+                                h("span", null, state.courses.find((c) => c.id === t.course)?.short ?? KIND[t.kind])))),
                     h(Tick, { done: true, name: t.title, onClick: () => tick(t) }))))))))));
 }
 const tick = (t) => change((s) => ({ ...s, tasks: patch(s.tasks, t.id, { done: t.done ? null : Date.now() }) }), t.done ? undefined : `Done: ${t.title}`);
@@ -111,7 +112,7 @@ function Fixes({ open, course }) {
             h(Icon, { name: "caret-right-bold" })))));
 }
 function RowCard({ row, today, open, first, late }) {
-    const { state } = useApp(), { task, step, due } = row, title = step ? step.title : task.title, course = state.courses.find((c) => c.id === task.course), year = today.slice(0, 4);
+    const { state } = useApp(), { task, step, due } = row, title = step ? step.title : task.title, course = state.courses.find((c) => c.id === task.course);
     const clash = step ? null : clashOf(task), moved = step || clash ? null : movedLately(task, today), time = due && timeOf(due), left = due && timeLeft(due, new Date()), isOver = left === "time's up" && listDay(due) === today && todayIs() === today;
     const when = !due ? "" : late ? sayLeft(daysBetween(today, listDay(due))) : first ? sayDue(due, today) : time ? (time === "00:00" ? "Midnight" : sayTime(time)) : "";
     const finish = () => (step ? tickStep(row) : tick(task));
@@ -122,7 +123,7 @@ function RowCard({ row, today, open, first, late }) {
                 first && h("span", { class: "next" }, "Next up"),
                 h("b", { class: "title" }, title),
                 h("span", { class: "meta" },
-                    course?.short ?? KIND[task.kind],
+                    h("span", null, course?.short ?? KIND[task.kind]),
                     when && h("span", { class: late || isOver ? "bad" : "" }, when)),
                 step && h("span", { class: "extra" },
                     "Step of ",
@@ -136,10 +137,10 @@ function RowCard({ row, today, open, first, late }) {
                     i > 0 && ", ",
                     d.sources.length ? [...new Set(d.sources.map((s) => FROM[s.from]))].join(" and ") : "You",
                     " says ",
-                    sayWhen(d.due, year)))),
+                    sayWhen(d.due, today)))),
                 moved && h("span", { class: "extra" },
                     "Moved from ",
-                    sayWhen(moved, year)))),
+                    sayWhen(moved, today)))),
         first ? h("div", { class: "acts" },
             h(Tick, { done: false, name: title, words: "Mark as done", onClick: finish }),
             left && !isOver && h("span", null, left)) : h(Tick, { done: false, name: title, onClick: finish })));
@@ -161,7 +162,7 @@ function StudyCard({ plan, task, session: x }) {
                     "Study ",
                     x.title),
                 h("span", { class: "meta" },
-                    course?.short ?? "Study",
+                    h("span", null, course?.short ?? "Study"),
                     h("span", null,
                         x.minutes,
                         " min for ",

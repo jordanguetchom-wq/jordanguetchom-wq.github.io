@@ -1,29 +1,23 @@
 // Reminders in the phone app: turning them on at the end of setup, and choosing which ones in Settings.
 
 import { h, Fragment, useEffect, type ComponentChildren } from "../../vendor/preact.js";
-import { nowIs, sayDue, type Day } from "../days.js";
-import { remindersFor, type Reminder } from "../reminders.js";
+import { midSentence, nowIs, sayDue, type Day } from "../days.js";
+import { oneNow, remindersFor, twoToShow, type Reminder } from "../reminders.js";
 import { REMINDER_HOURS, USUAL_REMINDERS } from "../state.js";
 import type { Reminders } from "../types.js";
 import { Icon, plural } from "./parts.js";
 import { phone } from "./phone.js";
 import { change, hush, useApp } from "./store.js";
 
-/** What to show someone who has nothing on their list yet. */
-const EXAMPLES: Reminder[] = [
-  { at: "", until: "", open: "home", title: "HW 4", text: "Due tomorrow at 11:59 PM · Thermo" },
-  { at: "", until: "", open: "home", title: "The week ahead: 5 things due", text: "Mon: HW 5 (Thermo)\nWed: Quiz 2 (Dynamics)" },
-];
-
 /** The last step of setup. The phone only asks once or twice, so this says what it's for first. */
 export function TurnOn() {
-  const { state, today } = useApp(), next = state.tasks.length ? remindersFor(state, nowIs()).slice(0, 2) : [];
+  const { state, today } = useApp();
   useEffect(hush, []); // the message about what was just added would cover the button
   return (
     <>
       <h1>Want a heads-up before things are due?</h1>
       <p>You'll hear about it the evening before, and again a few hours before. You can change that in Settings.</p>
-      <ul class="peeks">{(next.length ? next : EXAMPLES).map((r) => <Peek key={r.at + r.title} r={r} today={today} />)}</ul>
+      <ul class="peeks">{twoToShow(state, nowIs()).map((r) => <Peek key={r.at + r.title} r={r} today={today} />)}</ul>
       <footer><button class="strong wide" onClick={() => phone?.allowReminders()}><Icon name="bell-ringing" />Turn on reminders</button><a class="button wide" href="#home">Not now</a></footer>
     </>
   );
@@ -53,9 +47,9 @@ export function ReminderSettings() {
         {clock("study", "Study days", "What's in your study plan")}
         {clock("weekly", "Sundays", "The week ahead")}
       </ul>
-      {next ? <p class="grey">The next one is {sayDue(next.at, today).replace(/^To/, "to")}: {next.title}.</p> : <p class="grey">Nothing to remind you about right now.</p>}
+      {next ? <p class="grey">The next one is {midSentence(sayDue(next.at, today))}: {next.title}{!next.title.endsWith("?") && "."}</p> : <p class="grey">Nothing to remind you about right now.</p>}
       <p class="grey">Things with no time come up at 9 AM. Nothing rings between 11 PM and 8 AM.</p>
-      <p><button onClick={() => phone?.remindNow(JSON.stringify(next ?? EXAMPLES[0]))}>Show me one now</button></p>
+      <p><button onClick={() => phone?.remindNow(JSON.stringify(oneNow(state, nowIs())))}>Show me one now</button></p>
     </>
   );
 }

@@ -1,10 +1,11 @@
 // Adding things: type one in, or read a whole calendar, syllabus or email.
 import { h, Fragment, useEffect, useRef, useState } from "../../vendor/preact.js";
-import { sayDay, sayDue } from "../days.js";
+import { midSentence, sayDay, sayDue } from "../days.js";
 import { fileText } from "../files.js";
 import { applyChange, dueOf, planImport, setDate } from "../match.js";
 import { readQuick } from "../quickAdd.js";
 import { ClassSelect, Dialog, Field, KIND, WhenInput, plural } from "./parts.js";
+import { phone } from "./phone.js";
 import { lookInside, Review } from "./review.js";
 import { Sources } from "./setup.js";
 import { change, useApp } from "./store.js";
@@ -68,7 +69,9 @@ export function AddSheet({ files = [], text: given, view: start = "menu", kind, 
                 h("h3", { class: "or" }, "Or bring in a lot at once"),
                 h(Sources, { open: setView, only: ["brightspace", "syllabus", "email"] }))),
         view === "brightspace" && h(Fragment, null,
-            h("p", null, "One file has the due dates for every class you're in. Easiest on a computer."),
+            h("p", null,
+                "One file has the due dates for every class you're in. ",
+                phone ? "Here's how to get it on this phone." : "Easiest on a computer."),
             h("ol", { class: "steps-list" },
                 h("li", null,
                     h("span", null,
@@ -89,17 +92,22 @@ export function AddSheet({ files = [], text: given, view: start = "menu", kind, 
                     h("span", null,
                         "Press ",
                         h("b", null, "Download"),
+                        phone && ", then open the file with Due North",
                         ". If you only see a link, copy it and open it in a new tab. Either way you get a file ending in .ics."))),
-            choose("Choose that file"),
+            choose(phone ? "I have the file already" : "Choose that file"),
             h("p", { class: "grey" }, "Do this again whenever you want to catch changes. Nothing gets added twice. Keep the link private, since anyone who has it can see your calendar.")),
         view === "syllabus" && h(Fragment, null,
             h("p", null, "It finds the due dates, the exams and the grade weights. You check them before anything is added."),
             choose("Choose a PDF or Word file", !text.trim()),
-            h("p", { class: "grey" }, "You can pick several at once, one for each class."),
+            h("p", { class: "grey" },
+                "You can pick several at once, one for each class.",
+                phone && " Or in any other app, press Share and pick Due North."),
             h("h3", { class: "or" }, "Or paste it"),
             box("Text of the syllabus", "Paste the whole thing, or just the schedule")),
         view === "email" && h(Fragment, null,
-            h("p", null, "Useful when a prof moves a deadline. If it's already on your list, it asks which date is right."),
+            h("p", null,
+                "Useful when a prof moves a deadline. If it's already on your list, it asks which date is right.",
+                phone && " From your mail app, you can also select the text, press Share and pick Due North."),
             box("The email", "Paste the whole email here")))));
 }
 /** Type it the way you'd say it. It fills in the class, date and type, and you can fix any of them before adding it. */
@@ -112,7 +120,7 @@ export function AddOne({ course = null, kind, id = "what", onDone, children }) {
     const due = fixed.due !== undefined ? fixed.due : quick?.due ?? null, repeat = fixed.due === undefined ? quick?.repeat : null;
     const item = quick && title ? { title, kind: fixed.kind ?? (quick.kind === "other" && kind ? kind : quick.kind), course: fixed.course !== undefined ? fixed.course : quick.course ?? course, due, from: "you", note: "" } : null;
     const match = item && !repeat ? planImport(state.tasks.filter((t) => !t.done), [item])[0] : null, twin = match?.task ? state.tasks.find((t) => t.id === match.task) : undefined;
-    const isNewDate = twin && due && match.what !== "same", says = (t) => { const d = dueOf(t); return d ? `due ${lower(sayDue(d, today))}` : "with no due date"; };
+    const isNewDate = twin && due && match.what !== "same", says = (t) => { const d = dueOf(t); return d ? `due ${midSentence(sayDue(d, today))}` : "with no due date"; };
     const clear = (stay) => { setText(""); setFixed({}); if (stay || !onDone)
         box.current?.focus();
     else
@@ -121,10 +129,10 @@ export function AddOne({ course = null, kind, id = "what", onDone, children }) {
         if (!item)
             return;
         const dates = repeat ?? [due];
-        change((s) => ({ ...s, tasks: dates.reduce((list, d) => applyChange(list, { what: "new", item: { ...item, due: d } }, today), s.tasks) }), dates.length > 1 ? `Added ${title}, ${dates.length} times` : `Added ${title}${due ? `, due ${lower(sayDue(due, today))}` : ", no due date yet"}`);
+        change((s) => ({ ...s, tasks: dates.reduce((list, d) => applyChange(list, { what: "new", item: { ...item, due: d } }, today), s.tasks) }), dates.length > 1 ? `Added ${title}, ${dates.length} times` : `Added ${title}${due ? `, due ${midSentence(sayDue(due, today))}` : ", no due date yet"}`);
         clear(stay);
     };
-    const redate = () => { change((s) => ({ ...s, tasks: s.tasks.map((t) => (t.id === twin.id ? setDate(t, due, today) : t)) }), `${twin.title} is now due ${lower(sayDue(due, today))}`); clear(false); };
+    const redate = () => { change((s) => ({ ...s, tasks: s.tasks.map((t) => (t.id === twin.id ? setDate(t, due, today) : t)) }), `${twin.title} is now due ${midSentence(sayDue(due, today))}`); clear(false); };
     const name = state.courses.find((c) => c.id === course)?.short ?? state.courses[0]?.short ?? "Thermo";
     return (h(Fragment, null,
         h("form", { class: "add-one", onSubmit: (e) => { e.preventDefault(); if (!twin)
@@ -141,15 +149,15 @@ export function AddOne({ course = null, kind, id = "what", onDone, children }) {
                 repeat ? h("p", { class: "repeat" },
                     h("b", null, plural(repeat.length, "time")),
                     ", ",
-                    sayDay(repeat[0], today.slice(0, 4)),
+                    sayDay(repeat[0], today),
                     " to ",
-                    sayDay(repeat.at(-1), today.slice(0, 4)))
+                    sayDay(repeat.at(-1), today))
                     : h("div", { class: "field" },
                         h("span", null,
                             "Due",
                             due && h("b", null,
                                 " ",
-                                lower(sayDue(due, today)))),
+                                midSentence(sayDue(due, today)))),
                         h(WhenInput, { value: due, onPick: (d) => setFixed({ ...fixed, due: d }) })),
                 quick.note && fixed.due === undefined && h("p", { class: "notice bad" },
                     h("span", null, quick.note)),
@@ -167,11 +175,9 @@ export function AddOne({ course = null, kind, id = "what", onDone, children }) {
                         "."),
                     isNewDate && h("button", { class: "strong", type: "submit" },
                         "Change it to ",
-                        lower(sayDue(due, today))),
+                        midSentence(sayDue(due, today))),
                     h("button", { type: "button", onClick: () => add() }, "Add as a separate one"))) : h("div", { class: "buttons" },
                     h("button", { class: "strong", disabled: !item }, title ? `Add ${title}` : "Add"),
                     onDone && h("button", { type: "button", disabled: !item, onClick: () => add(true) }, "Add, then another")))),
         !quick && children));
 }
-/** "Tonight" and "Tomorrow" in the middle of a sentence. Weekdays and months keep their capital. */
-const lower = (s) => s.replace(/^(Tonight|Today|Tomorrow|Yesterday)/, (w) => w.toLowerCase());

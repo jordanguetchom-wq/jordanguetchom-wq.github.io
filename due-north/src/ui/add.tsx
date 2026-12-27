@@ -1,12 +1,13 @@
 // Adding things: type one in, or read a whole calendar, syllabus or email.
 
 import { h, Fragment, useEffect, useRef, useState, type ComponentChildren } from "../../vendor/preact.js";
-import { sayDay, sayDue, type When } from "../days.js";
+import { midSentence, sayDay, sayDue, type When } from "../days.js";
 import { fileText } from "../files.js";
 import { applyChange, dueOf, planImport, setDate, type Incoming } from "../match.js";
 import { readQuick } from "../quickAdd.js";
 import type { Kind, Task } from "../types.js";
 import { ClassSelect, Dialog, Field, KIND, WhenInput, plural } from "./parts.js";
+import { phone } from "./phone.js";
 import { lookInside, Review, type Found } from "./review.js";
 import { Sources } from "./setup.js";
 import { change, useApp } from "./store.js";
@@ -46,24 +47,24 @@ export function AddSheet({ files = [], text: given, view: start = "menu", kind, 
           <AddOne course={course} kind={kind} onDone={onClose}><h3 class="or">Or bring in a lot at once</h3><Sources open={setView} only={["brightspace", "syllabus", "email"]} /></AddOne>
         </>}
         {view === "brightspace" && <>
-          <p>One file has the due dates for every class you're in. Easiest on a computer.</p>
+          <p>One file has the due dates for every class you're in. {phone ? "Here's how to get it on this phone." : "Easiest on a computer."}</p>
           <ol class="steps-list">
             <li><span>Open Brightspace in a browser, not its app, and go to <b>Calendar</b>.</span></li>
             <li><span>Press <b>Subscribe</b>. Not there? Open Settings on that page, tick Enable Calendar Feeds, and save.</span></li>
             <li><span>Pick <b>All Calendars and Tasks</b>.</span></li>
-            <li><span>Press <b>Download</b>. If you only see a link, copy it and open it in a new tab. Either way you get a file ending in .ics.</span></li>
+            <li><span>Press <b>Download</b>{phone && ", then open the file with Due North"}. If you only see a link, copy it and open it in a new tab. Either way you get a file ending in .ics.</span></li>
           </ol>
-          {choose("Choose that file")}
+          {choose(phone ? "I have the file already" : "Choose that file")}
           <p class="grey">Do this again whenever you want to catch changes. Nothing gets added twice. Keep the link private, since anyone who has it can see your calendar.</p>
         </>}
         {view === "syllabus" && <>
           <p>It finds the due dates, the exams and the grade weights. You check them before anything is added.</p>
           {choose("Choose a PDF or Word file", !text.trim())}
-          <p class="grey">You can pick several at once, one for each class.</p>
+          <p class="grey">You can pick several at once, one for each class.{phone && " Or in any other app, press Share and pick Due North."}</p>
           <h3 class="or">Or paste it</h3>
           {box("Text of the syllabus", "Paste the whole thing, or just the schedule")}
         </>}
-        {view === "email" && <><p>Useful when a prof moves a deadline. If it's already on your list, it asks which date is right.</p>{box("The email", "Paste the whole email here")}</>}
+        {view === "email" && <><p>Useful when a prof moves a deadline. If it's already on your list, it asks which date is right.{phone && " From your mail app, you can also select the text, press Share and pick Due North."}</p>{box("The email", "Paste the whole email here")}</>}
       </>}
     </Dialog>
   );
@@ -79,17 +80,17 @@ export function AddOne({ course = null, kind, id = "what", onDone, children }: {
   const due = fixed.due !== undefined ? fixed.due : quick?.due ?? null, repeat = fixed.due === undefined ? quick?.repeat : null;
   const item = quick && title ? { title, kind: fixed.kind ?? (quick.kind === "other" && kind ? kind : quick.kind), course: fixed.course !== undefined ? fixed.course : quick.course ?? course, due, from: "you" as const, note: "" } satisfies Incoming : null;
   const match = item && !repeat ? planImport(state.tasks.filter((t) => !t.done), [item])[0] : null, twin = match?.task ? state.tasks.find((t) => t.id === match.task) : undefined;
-  const isNewDate = twin && due && match!.what !== "same", says = (t: Task) => { const d = dueOf(t); return d ? `due ${lower(sayDue(d, today))}` : "with no due date"; };
+  const isNewDate = twin && due && match!.what !== "same", says = (t: Task) => { const d = dueOf(t); return d ? `due ${midSentence(sayDue(d, today))}` : "with no due date"; };
 
   const clear = (stay: boolean) => { setText(""); setFixed({}); if (stay || !onDone) box.current?.focus(); else onDone(); };
   const add = (stay = false) => {
     if (!item) return;
     const dates = repeat ?? [due];
     change((s) => ({ ...s, tasks: dates.reduce((list, d) => applyChange(list, { what: "new", item: { ...item, due: d } }, today), s.tasks) }),
-      dates.length > 1 ? `Added ${title}, ${dates.length} times` : `Added ${title}${due ? `, due ${lower(sayDue(due, today))}` : ", no due date yet"}`);
+      dates.length > 1 ? `Added ${title}, ${dates.length} times` : `Added ${title}${due ? `, due ${midSentence(sayDue(due, today))}` : ", no due date yet"}`);
     clear(stay);
   };
-  const redate = () => { change((s) => ({ ...s, tasks: s.tasks.map((t) => (t.id === twin!.id ? setDate(t, due, today) : t)) }), `${twin!.title} is now due ${lower(sayDue(due!, today))}`); clear(false); };
+  const redate = () => { change((s) => ({ ...s, tasks: s.tasks.map((t) => (t.id === twin!.id ? setDate(t, due, today) : t)) }), `${twin!.title} is now due ${midSentence(sayDue(due!, today))}`); clear(false); };
   const name = state.courses.find((c) => c.id === course)?.short ?? state.courses[0]?.short ?? "Thermo";
   return (<>
     <form class="add-one" onSubmit={(e) => { e.preventDefault(); if (!twin) add(); else if (isNewDate) redate(); }}>
@@ -98,8 +99,8 @@ export function AddOne({ course = null, kind, id = "what", onDone, children }: {
         {!text && <small>Type it how you'd say it. It works out the class, the date and the type.</small>}</label>
       {quick && <div class="filled">
         {!title && <p class="notice"><span>Give it a name too, like HW 4.</span></p>}
-        {repeat ? <p class="repeat"><b>{plural(repeat.length, "time")}</b>, {sayDay(repeat[0], today.slice(0, 4))} to {sayDay(repeat.at(-1)!, today.slice(0, 4))}</p>
-          : <div class="field"><span>Due{due && <b> {lower(sayDue(due, today))}</b>}</span><WhenInput value={due} onPick={(d) => setFixed({ ...fixed, due: d })} /></div>}
+        {repeat ? <p class="repeat"><b>{plural(repeat.length, "time")}</b>, {sayDay(repeat[0], today)} to {sayDay(repeat.at(-1)!, today)}</p>
+          : <div class="field"><span>Due{due && <b> {midSentence(sayDue(due, today))}</b>}</span><WhenInput value={due} onPick={(d) => setFixed({ ...fixed, due: d })} /></div>}
         {quick.note && fixed.due === undefined && <p class="notice bad"><span>{quick.note}</span></p>}
         <div class="grid">
           <Field label="Class"><ClassSelect courses={state.courses} value={item?.course ?? ""} onPick={(v) => setFixed({ ...fixed, course: v || null })} /></Field>
@@ -107,12 +108,10 @@ export function AddOne({ course = null, kind, id = "what", onDone, children }: {
         </div>
         {twin ? (
           <div class="notice stack"><p>{twin.title}{twin.course && ` for ${state.courses.find((c) => c.id === twin.course)?.short}`} is already on your list, {says(twin)}.</p>
-            {isNewDate && <button class="strong" type="submit">Change it to {lower(sayDue(due!, today))}</button>}<button type="button" onClick={() => add()}>Add as a separate one</button></div>
+            {isNewDate && <button class="strong" type="submit">Change it to {midSentence(sayDue(due!, today))}</button>}<button type="button" onClick={() => add()}>Add as a separate one</button></div>
         ) : <div class="buttons"><button class="strong" disabled={!item}>{title ? `Add ${title}` : "Add"}</button>{onDone && <button type="button" disabled={!item} onClick={() => add(true)}>Add, then another</button>}</div>}
       </div>}
     </form>
     {!quick && children}
   </>);
 }
-/** "Tonight" and "Tomorrow" in the middle of a sentence. Weekdays and months keep their capital. */
-const lower = (s: string) => s.replace(/^(Tonight|Today|Tomorrow|Yesterday)/, (w) => w.toLowerCase());

@@ -27,7 +27,7 @@ const GROUPS: Record<Group, [title: string, about: string]> = {
 };
 
 export function Review({ found, more, course: from, onDone, onClose, onBack, leaving, onStay }: { found: Found; more: number; /** The class it was opened for, if any. */ course?: string | null; onDone: () => void; onClose: () => void; onBack: () => void; leaving: boolean; onStay: () => void }) {
-  const app = useApp(), today = app.today, year = today.slice(0, 4);
+  const app = useApp(), today = app.today;
   // Real work never gets mixed into the made-up semester.
   const [base] = useState<State>(() => (app.state.sample ? emptyState(today) : app.state));
   const isCalendar = found.kind === "brightspace";
@@ -103,7 +103,7 @@ export function Review({ found, more, course: from, onDone, onClose, onBack, lea
     setEditing(`line-${(isCalendar ? 0 : reading!.found.length) + extra.length}`);
     setExtra([...extra, { from: u, made: { sure: true, checks: [], items: [{ title, kind: kindOf(title), course: null, due: u.day, from: kind, where: found.where, quote: u.quote }] } }]);
   };
-  const showUnused = (list: Unused[]) => <ul class="unused">{list.map((u, i) => <li key={i}><b>{u.day ? sayDay(u.day, year) : "No date"}</b><blockquote>{u.quote}</blockquote><button onClick={() => place(u)}>Add it</button></li>)}</ul>;
+  const showUnused = (list: Unused[]) => <ul class="unused">{list.map((u, i) => <li key={i}><b>{u.day ? sayDay(u.day, today) : "No date"}</b><blockquote>{u.quote}</blockquote><button onClick={() => place(u)}>Add it</button></li>)}</ul>;
 
   return (
     <Dialog title={found.where ?? `Pasted ${kind}`} wide hold onClose={onClose} onBack={onBack} foot={leaving
@@ -133,7 +133,7 @@ export function Review({ found, more, course: from, onDone, onClose, onBack, lea
         const mine = picked.filter((l) => l.group === g), [title, about] = GROUPS[g];
         if (!mine.length) return null;
         const classOf = (l: Line) => (l.group === "different" ? draft.tasks.find((t) => t.id === l.changes.find((c) => c.what !== "same")?.task)?.course : isCalendar ? l.items[0].course : null);
-        const list = <ul class="lines">{mine.map((l) => <LineView key={l.id} line={l} year={year} course={draft.courses.find((c) => c.id === classOf(l))} colour={draft.courses.find((c) => c.id === l.items[0].course)} classes={isCalendar ? draft.courses : []} edit={edits[l.id]} isOpen={editing === l.id}
+        const list = <ul class="lines">{mine.map((l) => <LineView key={l.id} line={l} today={today} course={draft.courses.find((c) => c.id === classOf(l))} colour={draft.courses.find((c) => c.id === l.items[0].course)} classes={isCalendar ? draft.courses : []} edit={edits[l.id]} isOpen={editing === l.id}
           onTick={(more) => tick(l.id, more)} onEdit={(e) => { setEdits({ ...edits, [l.id]: { ...edits[l.id], ...e } }); if (l.group === "past" || l.group === "unsure") tick(l.id, { on: true }); }} onOpen={() => setEditing(editing === l.id ? null : l.id)} />)}</ul>;
         if (g === "same" || g === "ignored") return <details key={g}><summary>{title} ({mine.length})</summary>{about && <p class="grey">{about}</p>}{list}</details>;
         const all = mine.every((l) => l.on);
@@ -165,13 +165,13 @@ function ClassPicker({ labels, picks, state, today, found, onPick }: { labels: s
   );
 }
 
-function LineView({ line, year, course, colour, classes, edit, isOpen, onTick, onEdit, onOpen }: { line: Line; year: string; course: Course | undefined; /** Whose colour the card gets. */ colour: Course | undefined; classes: Course[]; edit?: Edit; isOpen: boolean; onTick: (more: Partial<Pick<Line, "on" | "answer">>) => void; onEdit: (e: Edit) => void; onOpen: () => void }) {
+function LineView({ line, today, course, colour, classes, edit, isOpen, onTick, onEdit, onOpen }: { line: Line; today: Day; course: Course | undefined; /** Whose colour the card gets. */ colour: Course | undefined; classes: Course[]; edit?: Edit; isOpen: boolean; onTick: (more: Partial<Pick<Line, "on" | "answer">>) => void; onEdit: (e: Edit) => void; onOpen: () => void }) {
   const item = line.items[0], main = line.changes.find((c) => c.what !== "same") ?? line.changes[0], many = line.items.length;
-  const says = (w: When | null | undefined) => (w ? sayWhen(w, year) : "no date"), canEdit = line.group !== "gone" && line.group !== "same";
+  const says = (w: When | null | undefined) => (w ? sayWhen(w, today) : "no date"), canEdit = line.group !== "gone" && line.group !== "same";
   return (
     <li class={`${line.on ? "" : "off"}${isOpen ? " opened" : ""}`} style={colourOf(colour)}>
       <label class="check"><input type="checkbox" checked={line.on} disabled={line.group === "same"} onChange={(e) => onTick({ on: e.currentTarget.checked })} />
-        <span><b>{item.title}</b><span class="due">{many > 1 ? `${many} times, ${sayDay(line.items[0].due!.slice(0, 10), year)} to ${sayDay(line.items.at(-1)!.due!.slice(0, 10), year)}` : line.group === "different" ? "" : item.due ? sayWhen(item.due, year) : "No due date yet"}</span></span></label>
+        <span><b>{item.title}</b><span class="due">{many > 1 ? `${many} times, ${sayDay(line.items[0].due!.slice(0, 10), today)} to ${sayDay(line.items.at(-1)!.due!.slice(0, 10), today)}` : line.group === "different" ? "" : item.due ? sayWhen(item.due, today) : "No due date yet"}</span></span></label>
       <div class="detail">
         <ClassTag course={course} />
         {line.group === "different" && (main.what === "dated" ? <p>It had no date. This says <b>{says(item.due)}</b>.</p> : <>

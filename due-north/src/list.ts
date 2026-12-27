@@ -44,7 +44,7 @@ export function byDay(tasks: Task[], today: Day): DayGroup[] {
 
 /** "Tomorrow" and "Friday" are easier to picture than a date, so those come first when they're close. */
 export function headingFor(day: Day, today: Day): { title: string; away: string } {
-  const n = daysBetween(today, day), date = sayDay(day, today.slice(0, 4));
+  const n = daysBetween(today, day), date = sayDay(day, today);
   if (n === 0 || n === 1) return { title: n ? "Tomorrow" : "Today", away: date };
   return n > 1 && n < 7 ? { title: WEEKDAYS[weekday(day)], away: `${sayShort(day)}, ${sayLeft(n)}` } : { title: date, away: sayLeft(n) };
 }

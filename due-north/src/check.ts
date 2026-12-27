@@ -22,7 +22,7 @@ export interface ClassCheck {
 }
 
 export function checkIsDue(s: State, today: Day): boolean {
-  return s.courses.length > 0 && today <= s.term.end && s.courses.some((c) => daysBetween(c.checked ?? c.added, today) >= 7);
+  return s.courses.length > 0 && today >= s.term.start && today <= s.term.end && s.courses.some((c) => daysBetween(c.checked ?? c.added, today) >= 7);
 }
 
 export function weeklyCheck(s: State, today: Day): ClassCheck[] {

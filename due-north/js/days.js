@@ -27,10 +27,10 @@ export const when = (day, time) => (time ? `${day}T${time}` : day);
 export const listDay = (w) => (timeOf(w) === "00:00" ? addDays(dayOf(w), -1) : dayOf(w));
 /** For sorting: no time counts as the end of the day. */
 export const sortKey = (w) => (w ? listDay(w) + (timeOf(w) === "00:00" ? "T24:00" : `T${timeOf(w) ?? "23:59"}`) : "9999");
-/** "Fri, Jan 15", with the year only when it isn't this one. */
-export function sayDay(d, thisYear = d.slice(0, 4)) {
+/** "Fri, Jan 15". The year is only there when that's over half a year from now, so last spring's dates can't pass for this spring's. */
+export function sayDay(d, now = d) {
     const short = `${WEEKDAYS[weekday(d)].slice(0, 3)}, ${MONTHS[+d.slice(5, 7) - 1].slice(0, 3)} ${+d.slice(8, 10)}`;
-    return d.slice(0, 4) === thisYear ? short : `${short}, ${d.slice(0, 4)}`;
+    return Math.abs(daysBetween(now, d)) <= 183 ? short : `${short}, ${d.slice(0, 4)}`;
 }
 /** "Jan 15" */
 export const sayShort = (d) => `${MONTHS[+d.slice(5, 7) - 1].slice(0, 3)} ${+d.slice(8, 10)}`;
@@ -40,7 +40,7 @@ export function sayTime(t) {
     return `${hour % 12 || 12}:${t.slice(3, 5)} ${hour < 12 ? "AM" : "PM"}`;
 }
 /** "Fri, Jan 15, 11:59 PM" */
-export const sayWhen = (w, thisYear) => sayDay(dayOf(w), thisYear) + (timeOf(w) ? `, ${sayTime(timeOf(w))}` : "");
+export const sayWhen = (w, now) => sayDay(dayOf(w), now) + (timeOf(w) ? `, ${sayTime(timeOf(w))}` : "");
 /** "tomorrow", "in 4 days", "3 days late" */
 export function sayLeft(n) {
     if (n === 0)
@@ -55,9 +55,11 @@ export function sayLeft(n) {
 export function sayDue(w, now) {
     // Midnight belongs to the evening before it, so that's the day to name.
     const day = listDay(w), time = timeOf(w), n = daysBetween(now, day);
-    const name = n === 0 ? (time === "00:00" || (time && time >= "18:00") ? "Tonight" : "Today") : n === 1 ? "Tomorrow" : n === -1 ? "Yesterday" : n > 1 && n < 7 ? WEEKDAYS[weekday(day)] : sayDay(day, now.slice(0, 4));
+    const name = n === 0 ? (time === "00:00" || (time && time >= "18:00") ? "Tonight" : "Today") : n === 1 ? "Tomorrow" : n === -1 ? "Yesterday" : n > 1 && n < 7 ? WEEKDAYS[weekday(day)] : sayDay(day, now);
     return time ? `${name} at ${time === "00:00" ? "midnight" : sayTime(time)}` : name;
 }
+/** For the middle of a sentence: "tomorrow at 5:00 PM", but still "Friday at 5:00 PM". */
+export const midSentence = (due) => due.replace(/^(Tonight|Today|Tomorrow|Yesterday)/, (w) => w.toLowerCase());
 /** "9 hours left", for the last 24 of them. Null if it's further off, or has no time. */
 export function timeLeft(w, now) {
     if (!timeOf(w))

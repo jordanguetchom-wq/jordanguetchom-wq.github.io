@@ -1,7 +1,7 @@
 // Works out every reminder the phone app should show, when, and what it says.
 // The Android side only has to ring them, so it doesn't need to know what homework is.
 import { checkIsDue } from "./check.js";
-import { addDays, dayOf, daysBetween, listDay, mondayOf, sayDue, sayLeft, sayTime, sayWhen, sortKey, timeOf, weekday, WEEKDAYS } from "./days.js";
+import { addDays, dayOf, daysBetween, listDay, midSentence, mondayOf, sayDue, sayLeft, sayTime, sayWhen, sortKey, timeOf, weekday, WEEKDAYS } from "./days.js";
 import { clashOf, dueOf } from "./match.js";
 import { weeksAhead } from "./weeks.js";
 /** When to bring up something that's due today but has no time. */
@@ -57,6 +57,21 @@ export function remindersFor(s, now) {
     }
     return all.filter((r) => r.at > now).sort((a, b) => a.at.localeCompare(b.at) || a.title.localeCompare(b.title));
 }
+/** Made up, for when there's nothing on the list to show yet. */
+const MADE_UP = [
+    { at: "", until: "", open: "home", title: "HW 4", text: "Due tomorrow at 11:59 PM · Thermo" },
+    { at: "", until: "", open: "home", title: "The week ahead: 5 things due", text: "Mon: HW 5 (Thermo)\nWed: Quiz 2 (Dynamics)" },
+];
+/** Two to show before they're turned on: the first ones about something that's due. */
+export function twoToShow(s, now) {
+    const due = remindersFor(s, now).filter((r) => /^(task|day)\//.test(r.open));
+    return due.length ? due.slice(0, 2) : MADE_UP;
+}
+/** One to show right away: the next thing due, as it stands now. */
+export function oneNow(s, now) {
+    const next = s.sample ? undefined : undone(s.tasks).find((x) => sortKey(x.due) > sortKey(now));
+    return next ? { at: "", until: "", open: `task/${next.task.id}`, title: next.title, text: about(next, dayOf(now), s.courses.find((c) => c.id === next.task.course)?.short) } : MADE_UP[0];
+}
 const undone = (tasks) => tasks.filter((t) => !t.done).flatMap((task) => {
     const due = dueOf(task), steps = task.steps.flatMap((step) => (step.due && !step.done ? [{ task, step, title: step.title, due: step.due }] : []));
     return due ? [{ task, step: null, title: task.title, due }, ...steps] : steps;
@@ -65,8 +80,8 @@ const undone = (tasks) => tasks.filter((t) => !t.done).flatMap((task) => {
 function about(x, day, course) {
     const when = sayDue(x.due, day), other = x.step ? undefined : clashOf(x.task)?.[1];
     // An exam isn't due. It just happens.
-    const start = x.task.kind === "exam" && !x.step ? when : `Due ${when[0].toLowerCase()}${when.slice(1)}`;
-    return [`${start}${other ? `, or ${sayWhen(other.due, day.slice(0, 4))}` : ""}${x.step ? `, for ${x.task.title}` : ""}`, course].filter(Boolean).join(" · ");
+    const start = x.task.kind === "exam" && !x.step ? when : `Due ${midSentence(when)}`;
+    return [`${start}${other ? `, or ${sayWhen(other.due, day)}` : ""}${x.step ? `, for ${x.task.title}` : ""}`, course].filter(Boolean).join(" · ");
 }
 const sayClock = (w) => (timeOf(w) === "00:00" ? "midnight" : sayTime(timeOf(w)));
 /** "1 hour 30 minutes" */

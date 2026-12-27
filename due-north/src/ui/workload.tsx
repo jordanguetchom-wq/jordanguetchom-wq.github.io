@@ -36,7 +36,7 @@ export function WorkloadScreen({ open }: { open: Open }) {
         {shown.loads.length ? <>
           <p>{holds(shown) ? `${cap(holds(shown))}.` : "Nothing big."}{shown !== heavy && shown.heavy && ` ${advice(shown) ?? ""}`}</p>
           {shown.hours > 0 && <Split week={shown} courses={state.courses} />}
-          <ul class="rows">{shown.loads.map((l) => <LoadCard key={l.id} load={l} task={state.tasks.find((t) => t.id === l.task)} course={state.courses.find((c) => c.id === l.course)} open={open} year={today.slice(0, 4)} />)}</ul>
+          <ul class="rows">{shown.loads.map((l) => <LoadCard key={l.id} load={l} task={state.tasks.find((t) => t.id === l.task)} course={state.courses.find((c) => c.id === l.course)} open={open} today={today} />)}</ul>
         </> : <p>Nothing on the list for this week.</p>}
       </section>
       <p class="grey">The hours are rough guesses: {(["homework", "quiz", "lab", "exam", "project"] as const).map((k) => `${KIND[k].toLowerCase()} ${USUAL_HOURS[k]}`).join(", ")}. Open anything on your list to put in your own number.</p>
@@ -85,11 +85,11 @@ function Split({ week, courses }: { week: Week; courses: Course[] }) {
   );
 }
 
-function LoadCard({ load, task, course, open, year }: { load: Load; task: Task | undefined; course: Course | undefined; open: Open; year: string }) {
+function LoadCard({ load, task, course, open, today }: { load: Load; task: Task | undefined; course: Course | undefined; open: Open; today: Day }) {
   return (
     <li class="row" style={colourOf(course)}><button class="open" onClick={() => open.task(load.task)}>
       <Tile icon={load.what === "study" ? "brain" : load.what === "step" ? "flag-pennant" : KIND_ICON[task?.kind ?? "other"]} />
-      <span class="words"><b class="title">{load.title}</b><span class="meta">{course?.short}<span>{sayDay(load.day, year)}</span></span></span>
+      <span class="words"><b class="title">{load.title}</b><span class="meta">{course && <span>{course.short}</span>}<span>{sayDay(load.day, today)}</span></span></span>
       <span class="takes">{load.hours ? sayHours(load.hours) : "Exam"}</span>
     </button></li>
   );

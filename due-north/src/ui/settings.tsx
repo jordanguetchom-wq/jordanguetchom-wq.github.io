@@ -16,7 +16,7 @@ import { change, useApp } from "./store.js";
 
 export function SettingsScreen({ open }: { open: Open }) {
   const { state, today } = useApp(), [name, setName] = useState(""), [editing, setEditing] = useState<string | null>(null), [reminders, setReminders] = useState(false);
-  const [backup, setBackup] = useState<State | null>(null), [problem, setProblem] = useState(""), [clearing, setClearing] = useState(false), year = today.slice(0, 4);
+  const [backup, setBackup] = useState<State | null>(null), [problem, setProblem] = useState(""), [clearing, setClearing] = useState(false);
   const add = () => { if (name.trim()) { change((s) => addCourse(s, name, today).state, `Added ${name.trim()}`); setName(""); } };
   const setTerm = (more: Partial<State["term"]>) => { const term = { ...state.term, ...more }; if (term.start < term.end) change((s) => ({ ...s, term })); };
   const load = async (file: File | undefined) => { if (!file) return; setProblem(""); try { setBackup(fromBackup(await file.text(), today)); } catch (e) { setProblem((e as Error).message); } };
@@ -27,7 +27,7 @@ export function SettingsScreen({ open }: { open: Open }) {
       <section class="group"><h2>Your classes</h2>
       <ul class="courses">{state.courses.map((c) => {
         const mine = state.tasks.filter((t) => t.course === c.id), left = mine.filter((t) => !t.done);
-        return <li key={c.id} style={colourOf(c)}><button onClick={() => setEditing(c.id)} aria-label={`Edit ${c.name}`}><i /><span class="words"><b>{c.name}</b><small>{left.length ? `${left.length} to do` : "Nothing to do"}{left.some((t) => !dueOf(t)) && `, ${left.filter((t) => !dueOf(t)).length} with no date`}{c.checked && `, checked ${sayDay(c.checked, year)}`}</small></span><Icon name="pencil-simple-bold" /></button></li>;
+        return <li key={c.id} style={colourOf(c)}><button onClick={() => setEditing(c.id)} aria-label={`Edit ${c.name}`}><i /><span class="words"><b>{c.name}</b><small>{left.length ? `${left.length} to do` : "Nothing to do"}{left.some((t) => !dueOf(t)) && `, ${left.filter((t) => !dueOf(t)).length} with no date`}{c.checked && `, checked ${sayDay(c.checked, today)}`}</small></span><Icon name="pencil-simple-bold" /></button></li>;
       })}</ul>
       <form class="pair" onSubmit={(e) => { e.preventDefault(); add(); }}><input type="text" aria-label="New class" placeholder="ME 310 Thermodynamics" value={name} onInput={(e) => setName(e.currentTarget.value)} /><button disabled={!name.trim()}>Add class</button></form>
       {state.courses.length > 0 && <p><button onClick={open.check}><Icon name="list-checks" />Do a check-up of every class</button></p>}</section>
@@ -41,7 +41,7 @@ export function SettingsScreen({ open }: { open: Open }) {
         <p><button disabled={!state.tasks.some((t) => !t.done && dueOf(t))} onClick={() => setReminders(true)}>Send to my calendar</button></p></section>
 
       <section class="group"><h2>Backup</h2>
-        <p>Everything is kept {phone ? "on this phone, and in its Google backup if you have that on" : "in this browser, on this device"}. A backup file keeps it safe and moves it to your other devices.{state.lastBackup && ` Last saved ${sayDay(state.lastBackup, year)}.`}</p>
+        <p>Everything is kept {phone ? "on this phone, and in its Google backup if you have that on" : "in this browser, on this device"}. A backup file keeps it safe and moves it to your other devices.{state.lastBackup && ` Last saved ${sayDay(state.lastBackup, today)}.`}</p>
         <p class="buttons"><button onClick={async () => { if (await saveFile(`due-north-backup-${today}.json`, toBackup(state, today), "application/json")) change((s) => ({ ...s, lastBackup: today })); }}>Save a backup</button>
           <label class="button">Open a backup<input type="file" onChange={(e) => { void load(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} /></label></p>
         {problem && <p class="notice bad" role="alert"><span>{problem}</span></p>}</section>

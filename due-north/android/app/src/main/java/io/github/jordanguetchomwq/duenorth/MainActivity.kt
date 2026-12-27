@@ -119,6 +119,7 @@ class MainActivity : Activity() {
     /** The page decides what Back does. When it has nowhere left to go, the app closes. */
     private fun goBack() = page.evaluateJavascript("window.dueNorthBack?.()") { if (it != "true") moveTaskToBack(true) }
 
+    @SuppressLint("GestureBackNavigation") // newer phones use the callback set in onCreate
     @Deprecated("Still how Back works before Android 13")
     override fun onBackPressed() = goBack()
 

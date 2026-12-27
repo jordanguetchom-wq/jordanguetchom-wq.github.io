@@ -10,7 +10,7 @@ export function TaskSheet({ id, onClose }) {
     const { state, today } = useApp(), task = state.tasks.find((t) => t.id === id);
     if (!task)
         return null;
-    const year = today.slice(0, 4), edit = (more) => change((s) => ({ ...s, tasks: patch(s.tasks, id, more) }));
+    const edit = (more) => change((s) => ({ ...s, tasks: patch(s.tasks, id, more) }));
     const swap = (next, say) => change((s) => ({ ...s, tasks: s.tasks.map((t) => (t.id === id ? next : t)) }), say);
     // "Quiz" every Friday is a task for each week. Offer to delete the rest along with this one.
     const later = task.done ? [] : state.tasks.filter((t) => t.title === task.title && t.course === task.course && !t.done && sortKey(dueOf(t)) >= sortKey(dueOf(task)));
@@ -30,8 +30,8 @@ export function TaskSheet({ id, onClose }) {
         clash && (h("div", { class: "notice bad stack" },
             h("p", null,
                 h("b", null, "Two places disagree. Which one is right?")),
-            clash.map((d) => h("button", { key: d.due, onClick: () => swap(settle(task, d.due), `${task.title} is due ${sayWhen(d.due, year)}`) },
-                sayWhen(d.due, year),
+            clash.map((d) => h("button", { key: d.due, onClick: () => swap(settle(task, d.due), `${task.title} is due ${sayWhen(d.due, today)}`) },
+                sayWhen(d.due, today),
                 h("small", null, d.sources.map((s) => FROM[s.from]).join(", ") || "Your choice"))))),
         h("div", { class: "field" },
             h("span", null,
@@ -63,7 +63,7 @@ export function TaskSheet({ id, onClose }) {
                         h(Icon, { name: FROM_ICON[s.from] }),
                         FROM[s.from]),
                     " ",
-                    h("b", null, s.due ? sayWhen(s.due, year) : "No date given"),
+                    h("b", null, s.due ? sayWhen(s.due, today) : "No date given"),
                     " ",
                     h("span", { class: "grey" },
                         s.from === "you" ? "on" : "read",
@@ -71,9 +71,9 @@ export function TaskSheet({ id, onClose }) {
                         sayShort(s.seen))),
                 s.moved && s.was && h("p", { class: "grey" },
                     "It said ",
-                    sayWhen(s.was, year),
+                    sayWhen(s.was, today),
                     " until ",
-                    sayDay(s.moved, year),
+                    sayDay(s.moved, today),
                     "."),
                 s.quote && h("blockquote", null, s.quote)))))),
         later.length > 2 && h("p", null,

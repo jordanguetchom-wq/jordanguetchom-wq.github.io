@@ -85,7 +85,7 @@ function build(tasks, plans, task, plan) {
     return { plan: { ...plan, sessions, updated: Date.now() }, left };
 }
 function Planner({ task, onClose }) {
-    const { state, today } = useApp(), exam = listDay(dueOf(task)), year = today.slice(0, 4);
+    const { state, today } = useApp(), exam = listDay(dueOf(task));
     const [plan, setPlan] = useState(() => {
         const old = state.plans.find((p) => p.task === task.id), early = addDays(exam, -14);
         return old ? { ...old, start: old.start > today ? old.start : today } : { id: newId(), task: task.id, topics: [], perDay: 60, daysOff: [], start: early > today ? early : today, sessions: [], updated: 0 };
@@ -108,7 +108,7 @@ function Planner({ task, onClose }) {
         h("p", null,
             plural(daysBetween(today, exam), "day"),
             " until ",
-            sayWhen(dueOf(task), year),
+            sayWhen(dueOf(task), today),
             "."),
         h("section", { class: "group" },
             h("h3", null, "What's on the exam?"),
@@ -146,7 +146,7 @@ function Planner({ task, onClose }) {
                 plural(fewer, "repeat visit"),
                 " didn't fit."),
             h("ul", { class: "preview" }, days.map((d) => h("li", { key: d },
-                h("time", null, sayDay(d, year)),
+                h("time", null, sayDay(d, today)),
                 h("span", null, made.plan.sessions.filter((x) => x.day === d).map((x) => h("span", { key: x.id, class: x.done ? "struck" : "" },
                     x.title,
                     " ",

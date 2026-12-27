@@ -65,7 +65,7 @@ function build(tasks: Task[], plans: Plan[], task: Task, plan: Plan): { plan: Pl
 }
 
 function Planner({ task, onClose }: { task: Task; onClose: () => void }) {
-  const { state, today } = useApp(), exam = listDay(dueOf(task)!), year = today.slice(0, 4);
+  const { state, today } = useApp(), exam = listDay(dueOf(task)!);
   const [plan, setPlan] = useState<Plan>(() => {
     const old = state.plans.find((p) => p.task === task.id), early = addDays(exam, -14);
     return old ? { ...old, start: old.start > today ? old.start : today } : { id: newId(), task: task.id, topics: [], perDay: 60, daysOff: [], start: early > today ? early : today, sessions: [], updated: 0 };
@@ -85,7 +85,7 @@ function Planner({ task, onClose }: { task: Task; onClose: () => void }) {
     <Dialog title={`Study for ${task.title}`} course={state.courses.find((c) => c.id === task.course)} icon="brain" wide hold onClose={onClose} foot={<>
       {state.plans.some((p) => p.task === task.id) && <button class="danger" onClick={() => { change((s) => ({ ...s, plans: s.plans.filter((p) => p.task !== task.id) }), "Study plan deleted"); onClose(); }}>Delete the plan</button>}
       <button class="strong" disabled={!plan.topics.length && !text.trim()} onClick={save}>Save the plan</button></>}>
-      <p>{plural(daysBetween(today, exam), "day")} until {sayWhen(dueOf(task)!, year)}.</p>
+      <p>{plural(daysBetween(today, exam), "day")} until {sayWhen(dueOf(task)!, today)}.</p>
       <section class="group"><h3>What's on the exam?</h3>
         <form class="pair" onSubmit={(e) => { e.preventDefault(); add(); }}><textarea rows={plan.topics.length ? 1 : 3} aria-label="Topics" placeholder={plan.topics.length ? "Another topic" : "One topic per line"} value={text} onInput={(e) => setText(e.currentTarget.value)} /><button disabled={!text.trim()}>Add</button></form>
         {plan.topics.length > 0 && <p class="grey">How well do you know each one? Shaky topics get three sessions, okay ones two, solid ones one.</p>}
@@ -104,7 +104,7 @@ function Planner({ task, onClose }: { task: Task; onClose: () => void }) {
         <section class="group"><h3>The plan{total > 0 && `: ${Math.round(total / 6) / 10} hours over ${plural(days.length, "day")}`}</h3>
           {missing.length > 0 && <p class="bad">There's no room for {missing.map((l) => l.name).join(", ")}. Start sooner, allow more in a day, or take fewer days off.</p>}
           {fewer > 0 && <p class="grey">{plural(fewer, "repeat visit")} didn't fit.</p>}
-          <ul class="preview">{days.map((d) => <li key={d}><time>{sayDay(d, year)}</time><span>{made.plan.sessions.filter((x) => x.day === d).map((x) => <span key={x.id} class={x.done ? "struck" : ""}>{x.title} <small>{x.minutes} min</small></span>)}</span></li>)}</ul>
+          <ul class="preview">{days.map((d) => <li key={d}><time>{sayDay(d, today)}</time><span>{made.plan.sessions.filter((x) => x.day === d).map((x) => <span key={x.id} class={x.done ? "struck" : ""}>{x.title} <small>{x.minutes} min</small></span>)}</span></li>)}</ul>
           <p class="grey">Days with other deadlines get less, and the last day is for a practice test.</p>
         </section>
       )}

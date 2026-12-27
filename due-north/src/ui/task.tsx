@@ -12,7 +12,7 @@ import { change, useApp } from "./store.js";
 export function TaskSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const { state, today } = useApp(), task = state.tasks.find((t) => t.id === id);
   if (!task) return null;
-  const year = today.slice(0, 4), edit = (more: Partial<Task>) => change((s) => ({ ...s, tasks: patch(s.tasks, id, more) }));
+  const edit = (more: Partial<Task>) => change((s) => ({ ...s, tasks: patch(s.tasks, id, more) }));
   const swap = (next: Task, say?: string) => change((s) => ({ ...s, tasks: s.tasks.map((t) => (t.id === id ? next : t)) }), say);
   // "Quiz" every Friday is a task for each week. Offer to delete the rest along with this one.
   const later = task.done ? [] : state.tasks.filter((t) => t.title === task.title && t.course === task.course && !t.done && sortKey(dueOf(t)) >= sortKey(dueOf(task)));
@@ -25,7 +25,7 @@ export function TaskSheet({ id, onClose }: { id: string; onClose: () => void }) 
       {clash && (
         <div class="notice bad stack">
           <p><b>Two places disagree. Which one is right?</b></p>
-          {clash.map((d) => <button key={d.due} onClick={() => swap(settle(task, d.due), `${task.title} is due ${sayWhen(d.due, year)}`)}>{sayWhen(d.due, year)}<small>{d.sources.map((s) => FROM[s.from]).join(", ") || "Your choice"}</small></button>)}
+          {clash.map((d) => <button key={d.due} onClick={() => swap(settle(task, d.due), `${task.title} is due ${sayWhen(d.due, today)}`)}>{sayWhen(d.due, today)}<small>{d.sources.map((s) => FROM[s.from]).join(", ") || "Your choice"}</small></button>)}
         </div>
       )}
       <div class="field"><span>Due{dueOf(task) && <b> {sayDue(dueOf(task)!, today)}</b>}</span><WhenInput value={dueOf(task)} onPick={(due) => swap(setDate(task, due, today))} />{!dueOf(task) && <small>It waits under "No due date yet" until you add one.</small>}</div>
@@ -40,8 +40,8 @@ export function TaskSheet({ id, onClose }: { id: string; onClose: () => void }) 
       {named.length > 0 && (
         <section class="sources"><h3>Where the date came from</h3>
           {named.map((s, i) => (
-            <div key={i}><p><span class="tag"><Icon name={FROM_ICON[s.from]} />{FROM[s.from]}</span> <b>{s.due ? sayWhen(s.due, year) : "No date given"}</b> <span class="grey">{s.from === "you" ? "on" : "read"} {sayShort(s.seen)}</span></p>
-              {s.moved && s.was && <p class="grey">It said {sayWhen(s.was, year)} until {sayDay(s.moved, year)}.</p>}{s.quote && <blockquote>{s.quote}</blockquote>}</div>))}
+            <div key={i}><p><span class="tag"><Icon name={FROM_ICON[s.from]} />{FROM[s.from]}</span> <b>{s.due ? sayWhen(s.due, today) : "No date given"}</b> <span class="grey">{s.from === "you" ? "on" : "read"} {sayShort(s.seen)}</span></p>
+              {s.moved && s.was && <p class="grey">It said {sayWhen(s.was, today)} until {sayDay(s.moved, today)}.</p>}{s.quote && <blockquote>{s.quote}</blockquote>}</div>))}
         </section>
       )}
       {later.length > 2 && <p><button class="danger" onClick={() => { change((s) => later.reduce((all, t) => removeTask(all, t.id), s), `Deleted ${task.title}, ${later.length} times`); onClose(); }}>Delete this and the {later.length - 1} after it</button></p>}

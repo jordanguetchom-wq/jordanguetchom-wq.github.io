@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { applyChange, planImport, type Incoming } from "../src/match.js";
-import { remindersFor } from "../src/reminders.js";
+import { oneNow, remindersFor, twoToShow } from "../src/reminders.js";
 import { sampleState } from "../src/sample.js";
 import { addCourse, emptyState, fromBackup, patch, readState, toBackup, USUAL_REMINDERS, type State } from "../src/state.js";
 import type { Reminders } from "../src/types.js";
@@ -116,6 +116,24 @@ test("Sundays: the week ahead, and a check-up when it's time for one", () => {
   assert.deepEqual([all[2].at, all[2].title, all[2].text, all[2].open], ["2027-01-31T17:00", "Nothing due this coming week?", "Do a quick check-up to be sure nothing's missing.", "check"]);
   assert.ok(all.at(-1)!.at <= `${s.term.end}T17:00`, "it stops when the term does");
   assert.equal(all.length, 16);
+});
+
+test("Sundays: it stays quiet on a break, and asks about an empty week once classes have started", () => {
+  const s = { ...given({ weekly: "17:00" }), term: { name: "Spring 2027", start: "2027-02-01", end: "2027-05-14" } };
+  assert.equal(remindersFor(s, NOW)[0].at, "2027-02-07T17:00");
+});
+
+test("before they're on, it shows the first two about something that's due, and no Sundays", () => {
+  const s = given({ evening: "19:00", hours: 3, weekly: "17:00" }, { title: "HW 1", course: "Statics", due: "2027-02-12T23:59" });
+  assert.deepEqual(twoToShow(s, NOW).map((r) => [r.at, r.title]), [["2027-02-11T19:00", "HW 1"], ["2027-02-12T20:59", "HW 1"]]);
+  assert.deepEqual(twoToShow(given({ evening: "19:00", weekly: "17:00" }), NOW).map((r) => [r.at, r.title]), [["", "HW 4"], ["", "The week ahead: 5 things due"]], "made-up ones when nothing's due yet");
+});
+
+test("showing one right now: the next thing due, with nothing said that isn't true today", () => {
+  const s = given({ evening: "19:00" }, { title: "Lab 1", due: "2027-01-12" }, { title: "HW 1", course: "Statics", due: "2027-02-12T23:59" }), one = oneNow(s, NOW);
+  assert.deepEqual([one.title, one.text, one.task], ["HW 1", "Due Fri, Feb 12 at 11:59 PM · Statics", undefined]);
+  assert.equal(one.open, `task/${s.tasks.find((t) => t.title === "HW 1")!.id}`);
+  assert.equal(oneNow(given({}), NOW).title, "HW 4", "a made-up one when nothing's due");
 });
 
 test("Sundays: a tough week is called one, and a long list is cut short", () => {

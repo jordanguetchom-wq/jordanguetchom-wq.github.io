@@ -17,6 +17,7 @@ test("the check comes round a week after the last one", () => {
   assert.equal(checkIsDue(state, NOW), true);
   assert.equal(checkIsDue({ ...state, courses: patch(state.courses, course.id, { checked: "2027-01-25" }) }, NOW), false);
   assert.equal(checkIsDue({ ...state, term: { ...state.term, end: "2027-01-20" } }, NOW), false, "not once the term is over");
+  assert.equal(checkIsDue({ ...state, term: { ...state.term, start: "2027-02-01" } }, NOW), false, "not on a break, before classes start");
   assert.equal(checkIsDue(emptyState(NOW), NOW), false);
 });
 
