@@ -8,7 +8,7 @@ import { fileSaved } from "./files.js";
 import { GradesScreen } from "./grades.js";
 import { HomeScreen } from "./home.js";
 import { UpdateBar, watchForUpdates } from "./install.js";
-import { Icon, Message, colourOf, plural } from "./parts.js";
+import { Icon, Message, plural } from "./parts.js";
 import { goBack, phone, setReminders, tint } from "./phone.js";
 import { SettingsScreen } from "./settings.js";
 import { Setup } from "./setup.js";
@@ -102,7 +102,7 @@ function App() {
                 h("span", null, "Add")),
             state.courses.length > 0 && h("div", { class: "mine" },
                 h("h2", null, "Classes"),
-                state.courses.map((c) => h("a", { key: c.id, class: "class", style: colourOf(c), href: `#home/${c.id}`, "aria-current": screen === "home" && id === c.id ? "page" : undefined }, c.short))),
+                state.courses.map((c) => h("a", { key: c.id, href: `#home/${c.id}`, "aria-current": screen === "home" && id === c.id ? "page" : undefined }, c.short))),
             h("a", { class: "tab to-settings", href: "#settings", "aria-current": screen === "settings" ? "page" : undefined },
                 h("i", null,
                     h(Icon, { name: screen === "settings" ? "gear-six" : "gear-six-bold" })),
@@ -113,7 +113,7 @@ function App() {
                 " ",
                 h("button", { onClick: () => { change(() => emptyState(today), "Sample cleared"); location.hash = "setup"; } }, "Start my own")),
             h(UpdateBar, null),
-            !canSave && h("p", { class: "notice bad" },
+            !canSave && h("p", { class: "notice urgent" },
                 h("span", null, phone ? "Your phone is out of space, so nothing new is being saved. Clear some, then change anything here to try again." : "This browser isn't saving anything, maybe because it's in private mode. Whatever you add will be gone when you close it.")),
             h(Screen, { key: screen, open: open, id: id })),
         task && h(TaskSheet, { key: task, id: task, onClose: () => setTask(null) }),

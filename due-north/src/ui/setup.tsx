@@ -11,7 +11,7 @@ import type { IconName } from "./icons.js";
 import { InstallTip } from "./install.js";
 import { phone } from "./phone.js";
 import { TurnOn } from "./reminders.js";
-import { Icon, Tile, colourNumber, colourOf, plural } from "./parts.js";
+import { Icon, plural } from "./parts.js";
 import { Scene } from "./scene.js";
 import { change, useApp } from "./store.js";
 
@@ -19,10 +19,10 @@ export function Welcome() {
   const { today } = useApp(), [sample] = useState(() => sampleState(today)), week = weekSoFar(sample.tasks, today);
   return (
     <div class="welcome">
-      <Scene done={week.done} left={week.left} courses={sample.courses} tall><p class="over brand"><img src="icons/icon.svg" alt="" width="44" height="44" />Due North</p></Scene>
+      <Scene done={week.done.length} left={week.left.length} tall><p class="over brand"><img src="icons/icon.svg" alt="" width="44" height="44" />Due North</p></Scene>
       <div class="hello">
         <h1>Every due date, in one place</h1>
-        <p>Homework, quizzes, projects and exams from all your classes. It reads them out of Brightspace, your syllabi and your emails, then shows you what's next.</p>
+        <p>It reads Brightspace, your syllabi and your emails, then shows you what's next.</p>
         <InstallTip />
         <a class="button strong wide" href="#setup">Set up my classes</a>
         <button class="wide" onClick={() => change(() => sampleState(today))}>Look around first</button>
@@ -52,7 +52,7 @@ function YourClasses() {
       <h1>What classes are you taking?</h1>
       <p>Whatever you call them is fine, like Thermo or ENGR 210.</p>
       <form class="pair" onSubmit={(e) => { e.preventDefault(); add(); }}><input type="text" aria-label="Class" placeholder={state.courses.length ? "Another class" : "Thermodynamics"} autocomplete="off" value={text} onInput={(e) => setText(e.currentTarget.value)} /><button class="strong" disabled={!names.length}>Add</button></form>
-      <ul class="picked">{state.courses.map((c) => <li key={c.id} style={colourOf(c)}><b>{c.name}</b><button class="round" aria-label={`Remove ${c.name}`} onClick={() => change((s) => removeCourse(s, c.id, false))}><Icon name="x-bold" /></button></li>)}</ul>
+      <ul class="picked">{state.courses.map((c) => <li key={c.id}><b>{c.name}</b><button class="round" aria-label={`Remove ${c.name}`} onClick={() => change((s) => removeCourse(s, c.id, false))}><Icon name="x-bold" /></button></li>)}</ul>
       <footer><a class={`button wide${state.courses.length ? " strong" : ""}`} href="#setup/dates" onClick={add}>{state.courses.length || names.length ? "Next" : "Skip, Brightspace knows them"}</a></footer>
     </>
   );
@@ -63,18 +63,18 @@ function YourDates({ open, next }: { open: Open; next: string }) {
   return (
     <>
       <h1>Where are your due dates?</h1>
-      <p>Start with whichever is easiest. You check everything before it's added, and you can add more any time.</p>
+      <p>Start with whichever is easiest. You check everything before it's added.</p>
       <Sources open={open} />
       <footer><a class={`button wide${count ? " strong" : ""}`} href={next}>{!count ? "Skip for now" : next === "#home" ? `Done, show my ${plural(count, "due date")}` : "Next"}</a></footer>
     </>
   );
 }
 
-const CARDS: { from: From; view: AddView; icon: IconName; colour: number; title: string; about: string }[] = [
-  { from: "brightspace", view: "brightspace", icon: "calendar-dots", colour: 1, title: "Brightspace", about: "One calendar file covers every class" },
-  { from: "syllabus", view: "syllabus", icon: "file-text", colour: 0, title: "A syllabus", about: "PDF, Word or pasted text. It finds the dates" },
-  { from: "email", view: "email", icon: "envelope-simple", colour: 4, title: "An email from a prof", about: "Paste it in and it finds the dates" },
-  { from: "you", view: "menu", icon: "keyboard", colour: 2, title: "Type one in", about: "Like HW 4, Friday 5pm" },
+const CARDS: { from: From; view: AddView; icon: IconName; title: string; about: string }[] = [
+  { from: "brightspace", view: "brightspace", icon: "calendar-dots", title: "Brightspace", about: "One file covers every class" },
+  { from: "syllabus", view: "syllabus", icon: "file-text", title: "A syllabus", about: "PDF, Word or pasted text" },
+  { from: "email", view: "email", icon: "envelope-simple", title: "An email from a prof", about: "Paste it in" },
+  { from: "you", view: "menu", icon: "keyboard", title: "Type one in", about: "Like HW 4, Friday 5pm" },
 ];
 
 /** The places due dates come from, as big buttons. A tick shows which ones are already in. */
@@ -84,8 +84,8 @@ export function Sources({ open, only }: { open: Open | ((view: AddView) => void)
     <ul class="sources">{CARDS.filter((c) => !only || only.includes(c.from)).map((c) => {
       const mine = state.sample ? [] : state.tasks.filter((t) => t.sources.some((s) => s.from === c.from)), classes = state.courses.filter((x) => mine.some((t) => t.course === x.id)).map((x) => x.short);
       return (
-        <li key={c.from}><button style={colourNumber(c.colour)} onClick={() => (typeof open === "function" ? open(c.view) : open.add({ view: c.view }))}>
-          <Tile icon={c.icon} /><span class="words"><b>{c.title}</b><small>{mine.length ? `${plural(mine.length, "date")} added${classes.length ? `, for ${classes.join(", ")}` : ""}` : c.about}</small></span><Icon name={mine.length ? "check-bold" : "caret-right-bold"} />
+        <li key={c.from}><button onClick={() => (typeof open === "function" ? open(c.view) : open.add({ view: c.view }))}>
+          <Icon name={c.icon} /><span class="words"><b>{c.title}</b><small>{mine.length ? `${plural(mine.length, "date")} added${classes.length ? `, for ${classes.join(", ")}` : ""}` : c.about}</small></span><Icon name={mine.length ? "check-bold" : "caret-right-bold"} />
         </button></li>
       );
     })}</ul>

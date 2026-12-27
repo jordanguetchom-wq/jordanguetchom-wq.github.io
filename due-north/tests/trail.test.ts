@@ -17,5 +17,5 @@ test("draws the trail as far as that spot", () => {
 });
 
 test("the sky follows the clock", () => {
-  assert.deepEqual([0, 4, 5, 8, 9, 16, 17, 19, 20, 23].map(skyAt), ["night", "night", "morning", "morning", "day", "day", "evening", "evening", "night", "night"]);
+  assert.deepEqual([0, 5, 6, 12, 19, 20, 23].map(skyAt), ["night", "night", "day", "day", "day", "night", "night"]);
 });

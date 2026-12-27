@@ -24,5 +24,4 @@ export function pathTo(points: Spot[], part: number): string {
   return `M${[...passed, spot].map((p) => p.map((n) => Math.round(n * 10) / 10).join(" ")).join("L")}`;
 }
 
-export type Sky = "morning" | "day" | "evening" | "night";
-export const skyAt = (hour: number): Sky => (hour >= 5 && hour < 9 ? "morning" : hour >= 9 && hour < 17 ? "day" : hour >= 17 && hour < 20 ? "evening" : "night");
+export const skyAt = (hour: number): "day" | "night" => (hour >= 6 && hour < 20 ? "day" : "night");

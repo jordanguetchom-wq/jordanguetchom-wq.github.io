@@ -6,19 +6,19 @@ import { addCourse, removeCourse } from "../state.js";
 import { InstallTip } from "./install.js";
 import { phone } from "./phone.js";
 import { TurnOn } from "./reminders.js";
-import { Icon, Tile, colourNumber, colourOf, plural } from "./parts.js";
+import { Icon, plural } from "./parts.js";
 import { Scene } from "./scene.js";
 import { change, useApp } from "./store.js";
 export function Welcome() {
     const { today } = useApp(), [sample] = useState(() => sampleState(today)), week = weekSoFar(sample.tasks, today);
     return (h("div", { class: "welcome" },
-        h(Scene, { done: week.done, left: week.left, courses: sample.courses, tall: true },
+        h(Scene, { done: week.done.length, left: week.left.length, tall: true },
             h("p", { class: "over brand" },
                 h("img", { src: "icons/icon.svg", alt: "", width: "44", height: "44" }),
                 "Due North")),
         h("div", { class: "hello" },
             h("h1", null, "Every due date, in one place"),
-            h("p", null, "Homework, quizzes, projects and exams from all your classes. It reads them out of Brightspace, your syllabi and your emails, then shows you what's next."),
+            h("p", null, "It reads Brightspace, your syllabi and your emails, then shows you what's next."),
             h(InstallTip, null),
             h("a", { class: "button strong wide", href: "#setup" }, "Set up my classes"),
             h("button", { class: "wide", onClick: () => change(() => sampleState(today)) }, "Look around first"),
@@ -50,7 +50,7 @@ function YourClasses() {
         h("form", { class: "pair", onSubmit: (e) => { e.preventDefault(); add(); } },
             h("input", { type: "text", "aria-label": "Class", placeholder: state.courses.length ? "Another class" : "Thermodynamics", autocomplete: "off", value: text, onInput: (e) => setText(e.currentTarget.value) }),
             h("button", { class: "strong", disabled: !names.length }, "Add")),
-        h("ul", { class: "picked" }, state.courses.map((c) => h("li", { key: c.id, style: colourOf(c) },
+        h("ul", { class: "picked" }, state.courses.map((c) => h("li", { key: c.id },
             h("b", null, c.name),
             h("button", { class: "round", "aria-label": `Remove ${c.name}`, onClick: () => change((s) => removeCourse(s, c.id, false)) },
                 h(Icon, { name: "x-bold" }))))),
@@ -61,16 +61,16 @@ function YourDates({ open, next }) {
     const { state } = useApp(), count = state.tasks.length;
     return (h(Fragment, null,
         h("h1", null, "Where are your due dates?"),
-        h("p", null, "Start with whichever is easiest. You check everything before it's added, and you can add more any time."),
+        h("p", null, "Start with whichever is easiest. You check everything before it's added."),
         h(Sources, { open: open }),
         h("footer", null,
             h("a", { class: `button wide${count ? " strong" : ""}`, href: next }, !count ? "Skip for now" : next === "#home" ? `Done, show my ${plural(count, "due date")}` : "Next"))));
 }
 const CARDS = [
-    { from: "brightspace", view: "brightspace", icon: "calendar-dots", colour: 1, title: "Brightspace", about: "One calendar file covers every class" },
-    { from: "syllabus", view: "syllabus", icon: "file-text", colour: 0, title: "A syllabus", about: "PDF, Word or pasted text. It finds the dates" },
-    { from: "email", view: "email", icon: "envelope-simple", colour: 4, title: "An email from a prof", about: "Paste it in and it finds the dates" },
-    { from: "you", view: "menu", icon: "keyboard", colour: 2, title: "Type one in", about: "Like HW 4, Friday 5pm" },
+    { from: "brightspace", view: "brightspace", icon: "calendar-dots", title: "Brightspace", about: "One file covers every class" },
+    { from: "syllabus", view: "syllabus", icon: "file-text", title: "A syllabus", about: "PDF, Word or pasted text" },
+    { from: "email", view: "email", icon: "envelope-simple", title: "An email from a prof", about: "Paste it in" },
+    { from: "you", view: "menu", icon: "keyboard", title: "Type one in", about: "Like HW 4, Friday 5pm" },
 ];
 /** The places due dates come from, as big buttons. A tick shows which ones are already in. */
 export function Sources({ open, only }) {
@@ -78,8 +78,8 @@ export function Sources({ open, only }) {
     return (h("ul", { class: "sources" }, CARDS.filter((c) => !only || only.includes(c.from)).map((c) => {
         const mine = state.sample ? [] : state.tasks.filter((t) => t.sources.some((s) => s.from === c.from)), classes = state.courses.filter((x) => mine.some((t) => t.course === x.id)).map((x) => x.short);
         return (h("li", { key: c.from },
-            h("button", { style: colourNumber(c.colour), onClick: () => (typeof open === "function" ? open(c.view) : open.add({ view: c.view })) },
-                h(Tile, { icon: c.icon }),
+            h("button", { onClick: () => (typeof open === "function" ? open(c.view) : open.add({ view: c.view })) },
+                h(Icon, { name: c.icon }),
                 h("span", { class: "words" },
                     h("b", null, c.title),
                     h("small", null, mine.length ? `${plural(mine.length, "date")} added${classes.length ? `, for ${classes.join(", ")}` : ""}` : c.about)),

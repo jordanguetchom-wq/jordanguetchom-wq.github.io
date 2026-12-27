@@ -6,7 +6,7 @@ import { fileText } from "../files.js";
 import { applyChange, dueOf, planImport, setDate, type Incoming } from "../match.js";
 import { readQuick } from "../quickAdd.js";
 import type { Kind, Task } from "../types.js";
-import { ClassSelect, Dialog, Field, KIND, WhenInput, plural } from "./parts.js";
+import { ClassSelect, Dialog, Field, Fold, KIND, WhenInput, plural } from "./parts.js";
 import { phone } from "./phone.js";
 import { lookInside, Review, type Found } from "./review.js";
 import { Sources } from "./setup.js";
@@ -42,27 +42,29 @@ export function AddSheet({ files = [], text: given, view: start = "menu", kind, 
   return (
     <Dialog title={view === "menu" && kind === "exam" ? "Add an exam" : TITLES[view]} onClose={onClose} onBack={view !== start ? () => { setProblem(""); setView(start); } : undefined}>
       {busy ? <p class="busy" role="status"><i />{busy}...</p> : <>
-        {problem && <div class="notice bad" role="alert"><span>{problem}</span>{queue.length > 0 && <button onClick={next}>Read the next file</button>}</div>}
+        {problem && <div class="notice urgent" role="alert"><span>{problem}</span>{queue.length > 0 && <button onClick={next}>Read the next file</button>}</div>}
         {view === "menu" && <>
           <AddOne course={course} kind={kind} onDone={onClose}><h3 class="or">Or bring in a lot at once</h3><Sources open={setView} only={["brightspace", "syllabus", "email"]} /></AddOne>
         </>}
         {view === "brightspace" && <>
-          <p>One file has the due dates for every class you're in. {phone ? "Here's how to get it on this phone." : "Easiest on a computer."}</p>
+          <p>One file has the due dates for every class you're in.{!phone && " It's easiest on a computer."}</p>
           <ol class="steps-list">
             <li><span>Open Brightspace in a browser, not its app, and go to <b>Calendar</b>.</span></li>
-            <li><span>Press <b>Subscribe</b>. Not there? Open Settings on that page, tick Enable Calendar Feeds, and save.</span></li>
-            <li><span>Pick <b>All Calendars and Tasks</b>.</span></li>
-            <li><span>Press <b>Download</b>{phone && ", then open the file with Due North"}. If you only see a link, copy it and open it in a new tab. Either way you get a file ending in .ics.</span></li>
+            <li><span>Press <b>Subscribe</b>, then pick <b>All Calendars and Tasks</b>.</span></li>
+            <li><span>Press <b>Download</b>{phone && ", then open the file with Due North"}.</span></li>
           </ol>
           {choose(phone ? "I have the file already" : "Choose that file")}
-          <p class="grey">Do this again whenever you want to catch changes. Nothing gets added twice. Keep the link private, since anyone who has it can see your calendar.</p>
+          <Fold title="Mine looks different">
+            <p><b>No Subscribe button?</b> Open Settings on that page, tick Enable Calendar Feeds, and save.</p>
+            <p><b>Only a link?</b> Copy it and open it in a new tab. You get the same file, ending in .ics. Keep the link private, since anyone who has it can see your calendar.</p>
+          </Fold>
+          <p class="grey">Do this again any time to catch changes. Nothing gets added twice.</p>
         </>}
         {view === "syllabus" && <>
           <p>It finds the due dates, the exams and the grade weights. You check them before anything is added.</p>
           {choose("Choose a PDF or Word file", !text.trim())}
           <p class="grey">You can pick several at once, one for each class.{phone && " Or in any other app, press Share and pick Due North."}</p>
-          <h3 class="or">Or paste it</h3>
-          {box("Text of the syllabus", "Paste the whole thing, or just the schedule")}
+          <Fold title="Paste the text instead">{box("Text of the syllabus", "Paste the whole thing, or just the schedule")}</Fold>
         </>}
         {view === "email" && <><p>Useful when a prof moves a deadline. If it's already on your list, it asks which date is right.{phone && " From your mail app, you can also select the text, press Share and pick Due North."}</p>{box("The email", "Paste the whole email here")}</>}
       </>}
@@ -96,12 +98,12 @@ export function AddOne({ course = null, kind, id = "what", onDone, children }: {
     <form class="add-one" onSubmit={(e) => { e.preventDefault(); if (!twin) add(); else if (isNewDate) redate(); }}>
       <label class="field big" for={id}><span>{kind === "exam" ? "Which exam, and when?" : "What's due?"}</span>
         <input id={id} ref={box} type="text" value={text} autocomplete="off" enterKeyHint="done" placeholder={kind === "exam" ? `${name} midterm Feb 12 2pm` : `${name} HW 4 Friday 5pm`} onInput={(e) => setText(e.currentTarget.value)} />
-        {!text && <small>Type it how you'd say it. It works out the class, the date and the type.</small>}</label>
+        {!text && <small>Type it how you'd say it.</small>}</label>
       {quick && <div class="filled">
         {!title && <p class="notice"><span>Give it a name too, like HW 4.</span></p>}
         {repeat ? <p class="repeat"><b>{plural(repeat.length, "time")}</b>, {sayDay(repeat[0], today)} to {sayDay(repeat.at(-1)!, today)}</p>
           : <div class="field"><span>Due{due && <b> {midSentence(sayDue(due, today))}</b>}</span><WhenInput value={due} onPick={(d) => setFixed({ ...fixed, due: d })} /></div>}
-        {quick.note && fixed.due === undefined && <p class="notice bad"><span>{quick.note}</span></p>}
+        {quick.note && fixed.due === undefined && <p class="notice urgent"><span>{quick.note}</span></p>}
         <div class="grid">
           <Field label="Class"><ClassSelect courses={state.courses} value={item?.course ?? ""} onPick={(v) => setFixed({ ...fixed, course: v || null })} /></Field>
           <Field label="Type"><select value={item?.kind ?? "homework"} onChange={(e) => setFixed({ ...fixed, kind: e.currentTarget.value as Kind })}>{(Object.keys(KIND) as Kind[]).map((k) => <option key={k} value={k}>{KIND[k]}</option>)}</select></Field>

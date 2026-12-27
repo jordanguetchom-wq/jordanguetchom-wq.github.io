@@ -16,7 +16,7 @@ export function TurnOn() {
   return (
     <>
       <h1>Want a heads-up before things are due?</h1>
-      <p>You'll hear about it the evening before, and again a few hours before. You can change that in Settings.</p>
+      <p>The evening before, and again a few hours before.</p>
       <ul class="peeks">{twoToShow(state, nowIs()).map((r) => <Peek key={r.at + r.title} r={r} today={today} />)}</ul>
       <footer><button class="strong wide" onClick={() => phone?.allowReminders()}><Icon name="bell-ringing" />Turn on reminders</button><a class="button wide" href="#home">Not now</a></footer>
     </>

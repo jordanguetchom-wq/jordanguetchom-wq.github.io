@@ -77,7 +77,7 @@ export function goBack(): boolean {
   return true;
 }
 
-/** Whatever touches the top of the screen: the yellow bar over the sample, the sky, or just the page. */
+/** Whatever touches the top of the screen: the bar over the sample, the sky, or just the page. */
 const atTop = (): Element => [...document.querySelectorAll(".sample, .scene")].find((e) => { const r = e.getBoundingClientRect(); return r.top <= 0 && r.bottom > 0; }) ?? document.body;
 /** And the bottom: the open window, the menu, or just the page. On a wide screen the first two are somewhere else. */
 const atBottom = (): Element => ["dialog[open]", "nav"].map((s) => document.querySelector<HTMLElement>(s)).find((e) => e && e.offsetWidth >= innerWidth - 1 && e.getBoundingClientRect().bottom >= innerHeight - 1) ?? document.body;

@@ -2,12 +2,9 @@
 <!-- icons/icon.svg. Phones cut icons into their own shapes and may slide them around, so the picture runs past every edge. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="768" android:viewportHeight="768">
     <group android:translateX="128" android:translateY="128">
-        <path android:fillColor="#2F9F76" android:pathData="M250 150 40 512h210z" />
-        <path android:fillColor="#1B745A" android:pathData="M250 150v362h222z" />
-        <path android:fillColor="#FFFFFF" android:pathData="m250 150-78 134 34-15 22 29 22-25z" />
-        <path android:fillColor="#D6E9F4" android:pathData="M250 150v123l28 31 23-32 29 12z" />
-        <path android:strokeColor="#FFFFFF" android:strokeWidth="18" android:strokeLineCap="round" android:pathData="M250 156V76" />
-        <path android:fillColor="#F4511E" android:pathData="m258 68 104 36-104 38z" />
-        <path android:fillColor="#0F503D" android:pathData="M-128 500C-80 476 -40 474 0 462c120-36 220-42 300-24s150 14 212 0c50-12 90 0 128 20v182h-768z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M250 168-38 640H332L242 390l34-94z" />
+        <path android:fillColor="#BCD8F7" android:pathData="m250 168 305 472H332L242 390l34-94z" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="18" android:strokeLineCap="round" android:pathData="M250 172V84" />
+        <path android:fillColor="#F4511E" android:pathData="m258 76 112 39-112 41z" />
     </group>
 </vector>

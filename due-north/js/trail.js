@@ -18,4 +18,4 @@ export function pathTo(points, part) {
     const { spot, passed } = walk(points, part);
     return `M${[...passed, spot].map((p) => p.map((n) => Math.round(n * 10) / 10).join(" ")).join("L")}`;
 }
-export const skyAt = (hour) => (hour >= 5 && hour < 9 ? "morning" : hour >= 9 && hour < 17 ? "day" : hour >= 17 && hour < 20 ? "evening" : "night");
+export const skyAt = (hour) => (hour >= 6 && hour < 20 ? "day" : "night");

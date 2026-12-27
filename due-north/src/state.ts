@@ -29,9 +29,6 @@ export const USUAL_REMINDERS: Reminders = { evening: "19:00", hours: 3, study: "
 /** The choices for how long before something is due. 0 is off. */
 export const REMINDER_HOURS: readonly number[] = [0, 1, 2, 3, 6, 12];
 
-/** How many colours there are for classes. */
-export const COLOURS = 8;
-
 /** Most US terms start on a Monday in mid January, May or late August. It's only a starting guess. */
 export function guessTerm(today: Day): Term {
   const year = +today.slice(0, 4), from = today.slice(5);
@@ -49,9 +46,7 @@ export const isEmpty = (s: State): boolean => !s.courses.length && !s.tasks.leng
 // ---------- classes and tasks ----------
 
 export function addCourse(s: State, name: string, today: Day, labels: string[] = []): { state: State; course: Course } {
-  const used = new Set(s.courses.map((c) => c.colour));
-  const colour = Array.from({ length: COLOURS }, (_, i) => i).find((i) => !used.has(i)) ?? s.courses.length % COLOURS;
-  const course: Course = { id: newId(), ...tidyCourseName(name), colour, labels, checked: null, grades: blankGrades(), added: today, updated: Date.now() };
+  const course: Course = { id: newId(), ...tidyCourseName(name), labels, checked: null, grades: blankGrades(), added: today, updated: Date.now() };
   return { state: { ...s, courses: [...s.courses, course] }, course };
 }
 
@@ -132,7 +127,7 @@ export function readState(raw: unknown, today: Day): State {
   const blank = emptyState(today);
   if (!isObject(raw)) return blank;
   const courses = list(raw.courses, (o): Course | null => (text(o.id) && text(o.name) ? {
-    id: text(o.id), name: text(o.name), short: text(o.short) || tidyCourseName(text(o.name)).short, colour: Math.abs(Math.trunc(number(o.colour, 0))) % COLOURS,
+    id: text(o.id), name: text(o.name), short: text(o.short) || tidyCourseName(text(o.name)).short,
     labels: strings(o.labels), checked: readDay(o.checked), grades: readGrades(o.grades), added: readDay(o.added) ?? today, updated: number(o.updated, 0),
   } : null));
   const hasCourse = (id: string | null) => courses.some((c) => c.id === id);
@@ -190,7 +185,7 @@ export function merge(mine: State, theirs: State): State {
     const twin = mineById.get(sameId.get(c.id) ?? "");
     if (!twin) return c;
     const [first, second] = c.updated > twin.updated ? [c, twin] : [twin, c];
-    return { ...first, id: twin.id, colour: twin.colour, labels: [...new Set([...twin.labels, ...c.labels])], grades: first.grades.categories.length ? first.grades : second.grades, updated: Math.max(c.updated, twin.updated) + 1 };
+    return { ...first, id: twin.id, labels: [...new Set([...twin.labels, ...c.labels])], grades: first.grades.categories.length ? first.grades : second.grades, updated: Math.max(c.updated, twin.updated) + 1 };
   }));
 
   // Same for tasks.

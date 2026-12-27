@@ -12,7 +12,7 @@ export function TurnOn() {
     useEffect(hush, []); // the message about what was just added would cover the button
     return (h(Fragment, null,
         h("h1", null, "Want a heads-up before things are due?"),
-        h("p", null, "You'll hear about it the evening before, and again a few hours before. You can change that in Settings."),
+        h("p", null, "The evening before, and again a few hours before."),
         h("ul", { class: "peeks" }, twoToShow(state, nowIs()).map((r) => h(Peek, { key: r.at + r.title, r: r, today: today }))),
         h("footer", null,
             h("button", { class: "strong wide", onClick: () => phone?.allowReminders() },

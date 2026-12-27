@@ -2,51 +2,51 @@
 
 import { addDays, daysBetween, listDay, mondayOf, sayDay, sayLeft, sayShort, sortKey, weekday, WEEKDAYS, type Day, type When } from "./days.js";
 import { agree, dueOf } from "./match.js";
-import type { Step, Task } from "./types.js";
+import type { Plan, Session, Step, Task } from "./types.js";
 
-/** One line on the list: a task, or one step of it. */
-export interface Row { id: string; task: Task; step: Step | null; due: When | null }
-export type SectionKey = "late" | "today" | "soon" | "none" | "later";
-export interface Section { key: SectionKey; title: string; days: { day: Day | null; rows: Row[] }[]; count: number }
-
-const TITLES: [SectionKey, string][] = [["late", "Late"], ["today", "Today"], ["soon", "Next 7 days"], ["none", "No due date yet"], ["later", "Later"]];
-
-export function listSections(tasks: Task[], today: Day): Section[] {
-  const rows: Row[] = tasks.filter((t) => !t.done).flatMap((task) => [
-    { id: task.id, task, step: null, due: dueOf(task) },
-    ...task.steps.filter((s) => s.due && !s.done).map((step) => ({ id: step.id, task, step, due: step.due })),
-  ]);
-  rows.sort((a, b) => sortKey(a.due).localeCompare(sortKey(b.due)) || a.task.title.localeCompare(b.task.title));
-  const place = ({ due }: Row): SectionKey => {
-    if (!due) return "none";
-    const day = listDay(due);
-    return day < today ? "late" : day === today ? "today" : day <= addDays(today, 7) ? "soon" : "later";
-  };
-  return TITLES.map(([key, title]) => {
-    const mine = rows.filter((r) => place(r) === key), days: Section["days"] = [];
-    for (const row of mine) {
-      const day = row.due && listDay(row.due), last = days.at(-1);
-      if (last && last.day === day) last.rows.push(row); else days.push({ day, rows: [row] });
-    }
-    return { key, title, days, count: mine.length };
-  }).filter((s) => s.count);
+/** One line on the list: something due, one step of it, or some studying for it. */
+export interface Row { id: string; task: Task; step: Step | null; study: { plan: Plan; session: Session } | null; due: When | null }
+/** A heading and what goes under it. */
+export interface DayGroup { /** The day, or "late". */ key: string; title: string; away: string; rows: Row[] }
+export interface HomeList {
+  /** The first thing due from today on. It gets its own card, so it isn't in the lists below. */
+  next: Row | null;
+  /** What's late, and the next seven days. */
+  soon: DayGroup[];
+  /** Everything after that, folded away so it doesn't bury what's near. */
+  later: Row[];
+  noDate: Row[];
 }
 
-/** One heading on the Home screen and what goes under it: a day, or everything late, or everything with no date. */
-export interface DayGroup { key: string; day: Day | null; title: string; away: string; rows: Row[] }
-
-export function byDay(tasks: Task[], today: Day): DayGroup[] {
-  return listSections(tasks, today).flatMap(({ key, title, days }): DayGroup[] => {
-    if (key === "late" || key === "none") return [{ key, day: null, title, away: "", rows: days.flatMap((d) => d.rows) }];
-    return days.map(({ day, rows }) => ({ key: day!, day, rows, ...headingFor(day!, today) }));
+export function homeList(tasks: Task[], plans: Plan[], today: Day): HomeList {
+  const left = tasks.filter((t) => !t.done), rows: Row[] = left.flatMap((task) => [
+    { id: task.id, task, step: null, study: null, due: dueOf(task) },
+    ...task.steps.filter((s) => s.due && !s.done).map((step) => ({ id: step.id, task, step, study: null, due: step.due })),
+  ]);
+  rows.sort((a, b) => sortKey(a.due).localeCompare(sortKey(b.due)) || a.task.title.localeCompare(b.task.title));
+  const dayFor = (r: Row) => listDay(r.due!), dated = rows.filter((r) => r.due), next = dated.find((r) => dayFor(r) >= today) ?? null;
+  // Studying only shows on its day, after what's due.
+  const study: Row[] = plans.flatMap((plan) => {
+    const task = left.find((t) => t.id === plan.task);
+    return task ? plan.sessions.filter((x) => x.day === today && !x.done).map((session) => ({ id: session.id, task, step: null, study: { plan, session }, due: session.day })) : [];
   });
+
+  const late = dated.filter((r) => dayFor(r) < today), coming = dated.filter((r) => dayFor(r) > today && r !== next), week = addDays(today, 7), days: DayGroup[] = [];
+  for (const row of [...dated.filter((r) => dayFor(r) === today && r !== next), ...study, ...coming.filter((r) => dayFor(r) <= week)]) {
+    const day = dayFor(row), last = days.at(-1);
+    if (last?.key === day) last.rows.push(row); else days.push({ key: day, rows: [row], ...headingFor(day, today) });
+  }
+  return {
+    next, soon: [...(late.length ? [{ key: "late", title: "Late", away: "", rows: late }] : []), ...days],
+    later: coming.filter((r) => dayFor(r) > week), noDate: rows.filter((r) => !r.due),
+  };
 }
 
 /** "Tomorrow" and "Friday" are easier to picture than a date, so those come first when they're close. */
 export function headingFor(day: Day, today: Day): { title: string; away: string } {
   const n = daysBetween(today, day), date = sayDay(day, today);
   if (n === 0 || n === 1) return { title: n ? "Tomorrow" : "Today", away: date };
-  return n > 1 && n < 7 ? { title: WEEKDAYS[weekday(day)], away: `${sayShort(day)}, ${sayLeft(n)}` } : { title: date, away: sayLeft(n) };
+  return n > 1 && n < 7 ? { title: WEEKDAYS[weekday(day)], away: sayShort(day) } : { title: date, away: sayLeft(n) };
 }
 
 export interface WeekSoFar { done: Task[]; left: Task[]; late: number; big: string; small: string }

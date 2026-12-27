@@ -64,8 +64,6 @@ export interface Course {
   name: string;
   /** What to call it in a tight space: "Thermo". */
   short: string;
-  /** Which of the eight colours it wears. */
-  colour: number;
   /** Names other places use for it, so the next import finds it by itself. */
   labels: string[];
   /** The last time the weekly check covered it. */

@@ -17,12 +17,9 @@ test("a sensible guess at the term from today's date", () => {
   assert.equal(guessTerm("2027-11-30").name, "Fall 2027");
 });
 
-test("each class gets the next free colour", () => {
-  let s = emptyState(NOW);
-  for (const name of ["Thermo", "Dynamics", "Design"]) s = addCourse(s, name, NOW).state;
-  assert.deepEqual(s.courses.map((c) => c.colour), [0, 1, 2]);
-  s = removeCourse(s, s.courses[1].id, false);
-  assert.equal(addCourse(s, "Fluids", NOW).course.colour, 1);
+test("saves from when classes had colours still open", () => {
+  const { state } = base(), old = { ...state, courses: state.courses.map((c) => ({ ...c, colour: 3 })) };
+  assert.deepEqual(readState(old, NOW), state);
 });
 
 test("a class gets a short name", () => {

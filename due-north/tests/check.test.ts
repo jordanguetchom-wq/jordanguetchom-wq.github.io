@@ -21,14 +21,23 @@ test("the check comes round a week after the last one", () => {
   assert.equal(checkIsDue(emptyState(NOW), NOW), false);
 });
 
-test("points out classes with nothing coming up, and what's new or moved", () => {
-  const a = addCourse(emptyState(NOW), "Thermo", "2027-01-11"), b = addCourse(a.state, "Dynamics", "2027-01-11");
-  let s = { ...b.state, courses: patch(b.state.courses, a.course.id, { checked: "2027-01-20" }) };
-  s = put(s, "2027-01-12", { title: "HW 1", course: a.course.id, due: "2027-02-01", from: "brightspace", uid: "1" }, { title: "Final exam", kind: "exam", course: b.course.id, due: "2027-05-03" }, { title: "Project", kind: "project", course: b.course.id });
-  s = put(s, "2027-01-25", { title: "HW 1", course: a.course.id, due: "2027-02-03", from: "brightspace", uid: "1" }, { title: "HW 2", course: a.course.id, due: "2027-02-10" });
-  const [thermo, dynamics] = weeklyCheck(s, NOW);
-  assert.deepEqual([thermo.quiet, thermo.soon.map((t) => t.title), thermo.fresh.map((t) => t.title), thermo.moved.map((t) => t.title)], [false, ["HW 1", "HW 2"], ["HW 2"], ["HW 1"]]);
-  assert.deepEqual([dynamics.quiet, dynamics.next?.title, dynamics.undated.map((t) => t.title)], [true, "Final exam", ["Project"]]);
+test("one list per class, with a note on whatever deserves a second look", () => {
+  const a = addCourse(emptyState(NOW), "Thermo", "2027-01-11"), id = a.course.id;
+  let s = { ...a.state, courses: patch(a.state.courses, id, { checked: "2027-01-20" }) };
+  s = put(s, "2027-01-12", { title: "HW 1", course: id, due: "2027-02-01", from: "brightspace", uid: "1" }, { title: "HW 0", course: id, due: "2027-01-26" }, { title: "Quiz 1", kind: "quiz", course: id, due: "2027-01-28" }, { title: "Project", kind: "project", course: id },
+    { title: "Lab 1", kind: "lab", course: id, due: "2027-02-04", from: "syllabus" }, { title: "Final exam", kind: "exam", course: id, due: "2027-05-03" });
+  s = put(s, "2027-01-25", { title: "HW 1", course: id, due: "2027-02-03", from: "brightspace", uid: "1" }, { title: "HW 2", course: id, due: "2027-04-10" });
+  s = { ...s, tasks: s.tasks.map((t) => (t.title === "Lab 1" ? { ...t, sources: [...t.sources, { from: "email", due: "2027-02-05", seen: "2027-01-14" }] } : t)) };
+  const [thermo] = weeklyCheck(s, NOW);
+  assert.deepEqual(thermo.lines.map((l) => [l.task.title, l.note]), [["HW 0", "late"], ["Quiz 1", null], ["HW 1", "moved"], ["Lab 1", "clash"], ["HW 2", "new"], ["Project", "undated"]], "the final is far off and nothing about it changed");
+  assert.equal(thermo.quiet, false);
+});
+
+test("points out classes with nothing coming up", () => {
+  const { state, course } = addCourse(emptyState(NOW), "Dynamics", "2027-01-11");
+  const [dynamics] = weeklyCheck(put(state, "2027-01-12", { title: "Final exam", kind: "exam", course: course.id, due: "2027-05-03" }), NOW);
+  assert.deepEqual([dynamics.quiet, dynamics.next?.title, dynamics.lines], [true, "Final exam", []]);
+  assert.deepEqual([weeklyCheck(state, NOW)[0].quiet, weeklyCheck(state, NOW)[0].next], [true, null]);
 });
 
 test("the made-up semester shows every feature, whatever day it's opened", () => {

@@ -1,6 +1,6 @@
 // Putting the app on a home screen, and picking up new versions of it.
 
-import { h, useEffect, useState } from "../../vendor/preact.js";
+import { h, Fragment, useEffect, useState } from "../../vendor/preact.js";
 import { phone } from "./phone.js";
 
 /** Chrome's "install this app" question, held back until the person asks for it. */
@@ -15,14 +15,18 @@ addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); question = 
 addEventListener("appinstalled", () => { question = null; tell(); });
 
 const isInstalled = () => matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+/** Not where the page is shown inside another one, like the private preview. */
+export const canInstall = () => !!document.querySelector('link[rel="manifest"]');
 const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
 /** On an iPhone this matters before anything is added: the home screen app keeps its own data, and Safari can clear a site after a week. */
 export function InstallTip({ always }: { always?: boolean }) {
   useNews();
-  if (phone) return null;
+  if (phone || !canInstall()) return null;
   if (isInstalled()) return always ? <p>It's already there.</p> : null;
-  if (isApple()) return <div class="notice"><span>{always ? "In Safari, press Share, then Add to Home Screen." : "On an iPhone or iPad, do this first: press Share, then Add to Home Screen, and open it from there."} The home screen app keeps its own data, and Safari can clear a website's data if you don't visit for a week.{always && " If you've already added things here, save a backup and open it in the home screen app."}</span></div>;
+  if (isApple()) return always
+    ? <><p>In Safari, press Share, then Add to Home Screen.</p><p class="grey">That app keeps its own data, so save a backup here and open it there. Safari can clear a website's data if you don't visit for a week.</p></>
+    : <p class="notice"><span><b>On an iPhone, do this first:</b> press Share, then Add to Home Screen. Safari forgets websites after a week.</span></p>;
   if (question) return <p><button onClick={() => { void question?.prompt(); }}>Install it as an app</button></p>;
   return always ? <p>In your browser's menu, choose Install app or Add to Home screen. It opens like any other app and works with no internet.</p> : null;
 }
@@ -34,7 +38,7 @@ export function UpdateBar() {
 
 /** sw.js keeps a copy of the app on the device. When the site changes, it fetches the new version in the background. */
 export function watchForUpdates(): void {
-  if (phone || !("serviceWorker" in navigator) || !document.querySelector('link[rel="manifest"]')) return;
+  if (phone || !("serviceWorker" in navigator) || !canInstall()) return;
   let hadOne = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register("sw.js").then((site) => {
     const ready = () => { if (site.waiting && navigator.serviceWorker.controller) { update = site.waiting; tell(); } };

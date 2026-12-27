@@ -9,21 +9,26 @@ import { hush, useApp } from "./store.js";
 
 export const FROM: Record<From, string> = { brightspace: "Brightspace", syllabus: "Syllabus", email: "Email", you: "Typed in" };
 export const KIND: Record<Kind, string> = { homework: "Homework", quiz: "Quiz", exam: "Exam", project: "Project or paper", lab: "Lab", reading: "Reading", other: "Something else" };
-export const KIND_ICON: Record<Kind, IconName> = { homework: "pencil-simple", quiz: "question", exam: "graduation-cap", project: "folder-open", lab: "flask", reading: "book-open", other: "push-pin" };
-export const FROM_ICON: Record<From, IconName> = { brightspace: "calendar-dots", syllabus: "file-text", email: "envelope-simple", you: "keyboard" };
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-/** A class wears its colour in four parts: the bright one, a deep one for big areas, and what to write on each. */
-export const colourNumber = (n: number | "x") => ({ "--c": `var(--c${n})`, "--on": `var(--on${n})`, "--deep": `var(--d${n})`, "--on-deep": `var(--od${n})` });
-export const colourOf = (c: Course | undefined) => colourNumber(c ? c.colour : "x");
 
 export const Icon = ({ name }: { name: IconName }) => <svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><path d={ICONS[name]} /></svg>;
-/** An icon on a solid square of colour. */
-export const Tile = ({ icon }: { icon: IconName }) => <span class="tile"><Icon name={icon} /></span>;
+
+/** A line that opens to show more. Details are tucked away like this all over the app, so it only needs learning once. */
+export function Fold({ title, about, value, open, children }: { title: string; about?: ComponentChildren; /** Shown at the end of the line. */ value?: ComponentChildren; open?: boolean; children: ComponentChildren }) {
+  return (
+    <details class="fold" open={open}>
+      <summary><span class="words"><b>{title}</b>{about && <small>{about}</small>}</span>{value !== undefined && <span class="value">{value}</span>}<Icon name="caret-down-bold" /></summary>
+      <div class="inside">{children}</div>
+    </details>
+  );
+}
+/** Short facts on one line, with a dot between them. */
+export const Meta = ({ children }: { children: ComponentChildren }) => <span class="meta">{children}</span>;
 
 /** The title at the top of a screen. On a phone the gear lives here, since the bar at the bottom is full. */
 export function Top({ title, back, children }: { title: string; back?: [href: string, name: string]; children?: ComponentChildren }) {
   return (
-    <header class="top">
+    <header class={`top${back ? " inner" : ""}`}>
       {back && <a class="round" href={back[0]} aria-label={back[1]}><Icon name="caret-left-bold" /></a>}
       <h1>{title}</h1>{children}<Gear />
     </header>
@@ -33,15 +38,10 @@ export const Gear = () => <a class="round gear" href="#settings" aria-label="Set
 
 /** What a screen shows when there's nothing on it yet: what goes here, and the button that starts it. */
 export function Empty({ icon, title, children }: { icon: IconName; title: string; children: ComponentChildren }) {
-  return <div class="empty"><Tile icon={icon} /><h2>{title}</h2>{children}</div>;
+  return <div class="empty"><Icon name={icon} /><h2>{title}</h2>{children}</div>;
 }
 
-/** A class, always as colour and name together. */
-export function ClassTag({ course }: { course: Course | undefined }) {
-  return course ? <span class="class" style={colourOf(course)}>{course.short}</span> : null;
-}
-
-export function Dialog(p: { title: string; onClose: () => void; wide?: boolean; /** Clicking outside won't close it. */ hold?: boolean; /** Goes back a step inside the window. */ onBack?: () => void; /** Wears this class's colour. */ course?: Course; icon?: IconName; foot?: ComponentChildren; children: ComponentChildren }) {
+export function Dialog(p: { title: string; onClose: () => void; wide?: boolean; /** Clicking outside won't close it. */ hold?: boolean; /** Goes back a step inside the window. */ onBack?: () => void; foot?: ComponentChildren; children: ComponentChildren }) {
   const box = useRef<HTMLDialogElement>(null), pressed = useRef<EventTarget | null>(null);
   useEffect(() => {
     const d = box.current!, show = () => { if (d.isConnected && !d.open) d.showModal(); };
@@ -52,12 +52,12 @@ export function Dialog(p: { title: string; onClose: () => void; wide?: boolean; 
     return () => { d.removeEventListener("close", show); d.close(); tint(); };
   }, []);
   return (
-    <dialog ref={box} class={p.wide ? "wide" : ""} style={colourOf(p.course)} aria-label={p.title} onCancel={(e) => { e.preventDefault(); (p.onBack ?? p.onClose)(); }}
+    <dialog ref={box} class={p.wide ? "wide" : ""} aria-label={p.title} onCancel={(e) => { e.preventDefault(); (p.onBack ?? p.onClose)(); }}
       onPointerDown={(e) => { pressed.current = e.target; }} onClick={(e) => { if (e.target === box.current && pressed.current === box.current && !p.hold) p.onClose(); }}>
       <div class="sheet">
-        <header class={p.course ? "band" : ""}>
+        <header>
           {p.onBack && <button class="round" aria-label="Back" onClick={p.onBack}><Icon name="caret-left-bold" /></button>}
-          {p.icon && <Tile icon={p.icon} />}<h2>{p.title}</h2><button class="round" aria-label="Close" onClick={p.onClose}><Icon name="x-bold" /></button>
+          <h2>{p.title}</h2><button class="round" aria-label="Close" onClick={p.onClose}><Icon name="x-bold" /></button>
         </header>
         <div class="body">{p.children}</div>
         <Message />
@@ -77,23 +77,26 @@ export function Field({ label, hint, children }: { label: string; hint?: Compone
   return <label class="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
 }
 
+/** An empty date or time says what goes in it. Without this, iPhones show a blank box. */
+const Hinted = ({ hint, children }: { hint: string | false; children: ComponentChildren }) => <span class="hinted" data-hint={hint || undefined}>{children}</span>;
+
 /** Browsers report a half-typed year as a real date ("0002-01-15") and a half-cleared one as empty, so both wait until they mean it. */
 export function DayInput({ value, onPick, label }: { value: Day | null; onPick: (d: Day | null) => void; label: string }) {
-  return <input type="date" aria-label={label} value={value ?? ""} min="2000-01-01" max="2099-12-31"
+  return <Hinted hint={!value && "Date"}><input type="date" aria-label={label} value={value ?? ""} min="2000-01-01" max="2099-12-31"
     onChange={(e) => { const v = e.currentTarget.value; if (v >= "2000" && v < "2100" && v !== value) onPick(v); }}
     onBlur={(e) => {
       const box = e.currentTarget;
       if (!box.value && !box.validity.badInput && value) onPick(null); else if (box.value !== (value ?? "")) box.value = value ?? "";
-    }} />;
+    }} /></Hinted>;
 }
 export function WhenInput({ value, onPick }: { value: When | null; onPick: (w: When | null) => void }) {
   const day = value && dayOf(value), time = value && timeOf(value);
   return (
     <div class="pair">
       <DayInput label="Due date" value={day} onPick={(d) => onPick(d && when(d, time))} />
-      <input type="time" aria-label="Time due" value={time ?? ""} disabled={!day}
+      <Hinted hint={!time && "Time"}><input type="time" aria-label="Time due" value={time ?? ""} disabled={!day}
         onChange={(e) => { const v = e.currentTarget.value; if (day && v && v !== time) onPick(when(day, v)); }}
-        onBlur={(e) => { if (day && time && !e.currentTarget.value && !e.currentTarget.validity.badInput) onPick(day); }} />
+        onBlur={(e) => { if (day && time && !e.currentTarget.value && !e.currentTarget.validity.badInput) onPick(day); }} /></Hinted>
     </div>
   );
 }

@@ -6,20 +6,25 @@ import { phone, tint } from "./phone.js";
 import { hush, useApp } from "./store.js";
 export const FROM = { brightspace: "Brightspace", syllabus: "Syllabus", email: "Email", you: "Typed in" };
 export const KIND = { homework: "Homework", quiz: "Quiz", exam: "Exam", project: "Project or paper", lab: "Lab", reading: "Reading", other: "Something else" };
-export const KIND_ICON = { homework: "pencil-simple", quiz: "question", exam: "graduation-cap", project: "folder-open", lab: "flask", reading: "book-open", other: "push-pin" };
-export const FROM_ICON = { brightspace: "calendar-dots", syllabus: "file-text", email: "envelope-simple", you: "keyboard" };
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-/** A class wears its colour in four parts: the bright one, a deep one for big areas, and what to write on each. */
-export const colourNumber = (n) => ({ "--c": `var(--c${n})`, "--on": `var(--on${n})`, "--deep": `var(--d${n})`, "--on-deep": `var(--od${n})` });
-export const colourOf = (c) => colourNumber(c ? c.colour : "x");
 export const Icon = ({ name }) => h("svg", { class: "icon", viewBox: "0 0 256 256", "aria-hidden": "true" },
     h("path", { d: ICONS[name] }));
-/** An icon on a solid square of colour. */
-export const Tile = ({ icon }) => h("span", { class: "tile" },
-    h(Icon, { name: icon }));
+/** A line that opens to show more. Details are tucked away like this all over the app, so it only needs learning once. */
+export function Fold({ title, about, value, open, children }) {
+    return (h("details", { class: "fold", open: open },
+        h("summary", null,
+            h("span", { class: "words" },
+                h("b", null, title),
+                about && h("small", null, about)),
+            value !== undefined && h("span", { class: "value" }, value),
+            h(Icon, { name: "caret-down-bold" })),
+        h("div", { class: "inside" }, children)));
+}
+/** Short facts on one line, with a dot between them. */
+export const Meta = ({ children }) => h("span", { class: "meta" }, children);
 /** The title at the top of a screen. On a phone the gear lives here, since the bar at the bottom is full. */
 export function Top({ title, back, children }) {
-    return (h("header", { class: "top" },
+    return (h("header", { class: `top${back ? " inner" : ""}` },
         back && h("a", { class: "round", href: back[0], "aria-label": back[1] },
             h(Icon, { name: "caret-left-bold" })),
         h("h1", null, title),
@@ -31,13 +36,9 @@ export const Gear = () => h("a", { class: "round gear", href: "#settings", "aria
 /** What a screen shows when there's nothing on it yet: what goes here, and the button that starts it. */
 export function Empty({ icon, title, children }) {
     return h("div", { class: "empty" },
-        h(Tile, { icon: icon }),
+        h(Icon, { name: icon }),
         h("h2", null, title),
         children);
-}
-/** A class, always as colour and name together. */
-export function ClassTag({ course }) {
-    return course ? h("span", { class: "class", style: colourOf(course) }, course.short) : null;
 }
 export function Dialog(p) {
     const box = useRef(null), pressed = useRef(null);
@@ -50,13 +51,12 @@ export function Dialog(p) {
         d.addEventListener("close", show);
         return () => { d.removeEventListener("close", show); d.close(); tint(); };
     }, []);
-    return (h("dialog", { ref: box, class: p.wide ? "wide" : "", style: colourOf(p.course), "aria-label": p.title, onCancel: (e) => { e.preventDefault(); (p.onBack ?? p.onClose)(); }, onPointerDown: (e) => { pressed.current = e.target; }, onClick: (e) => { if (e.target === box.current && pressed.current === box.current && !p.hold)
+    return (h("dialog", { ref: box, class: p.wide ? "wide" : "", "aria-label": p.title, onCancel: (e) => { e.preventDefault(); (p.onBack ?? p.onClose)(); }, onPointerDown: (e) => { pressed.current = e.target; }, onClick: (e) => { if (e.target === box.current && pressed.current === box.current && !p.hold)
             p.onClose(); } },
         h("div", { class: "sheet" },
-            h("header", { class: p.course ? "band" : "" },
+            h("header", null,
                 p.onBack && h("button", { class: "round", "aria-label": "Back", onClick: p.onBack },
                     h(Icon, { name: "caret-left-bold" })),
-                p.icon && h(Tile, { icon: p.icon }),
                 h("h2", null, p.title),
                 h("button", { class: "round", "aria-label": "Close", onClick: p.onClose },
                     h(Icon, { name: "x-bold" }))),
@@ -79,24 +79,28 @@ export function Field({ label, hint, children }) {
         children,
         hint && h("small", null, hint));
 }
+/** An empty date or time says what goes in it. Without this, iPhones show a blank box. */
+const Hinted = ({ hint, children }) => h("span", { class: "hinted", "data-hint": hint || undefined }, children);
 /** Browsers report a half-typed year as a real date ("0002-01-15") and a half-cleared one as empty, so both wait until they mean it. */
 export function DayInput({ value, onPick, label }) {
-    return h("input", { type: "date", "aria-label": label, value: value ?? "", min: "2000-01-01", max: "2099-12-31", onChange: (e) => { const v = e.currentTarget.value; if (v >= "2000" && v < "2100" && v !== value)
-            onPick(v); }, onBlur: (e) => {
-            const box = e.currentTarget;
-            if (!box.value && !box.validity.badInput && value)
-                onPick(null);
-            else if (box.value !== (value ?? ""))
-                box.value = value ?? "";
-        } });
+    return h(Hinted, { hint: !value && "Date" },
+        h("input", { type: "date", "aria-label": label, value: value ?? "", min: "2000-01-01", max: "2099-12-31", onChange: (e) => { const v = e.currentTarget.value; if (v >= "2000" && v < "2100" && v !== value)
+                onPick(v); }, onBlur: (e) => {
+                const box = e.currentTarget;
+                if (!box.value && !box.validity.badInput && value)
+                    onPick(null);
+                else if (box.value !== (value ?? ""))
+                    box.value = value ?? "";
+            } }));
 }
 export function WhenInput({ value, onPick }) {
     const day = value && dayOf(value), time = value && timeOf(value);
     return (h("div", { class: "pair" },
         h(DayInput, { label: "Due date", value: day, onPick: (d) => onPick(d && when(d, time)) }),
-        h("input", { type: "time", "aria-label": "Time due", value: time ?? "", disabled: !day, onChange: (e) => { const v = e.currentTarget.value; if (day && v && v !== time)
-                onPick(when(day, v)); }, onBlur: (e) => { if (day && time && !e.currentTarget.value && !e.currentTarget.validity.badInput)
-                onPick(day); } })));
+        h(Hinted, { hint: !time && "Time" },
+            h("input", { type: "time", "aria-label": "Time due", value: time ?? "", disabled: !day, onChange: (e) => { const v = e.currentTarget.value; if (day && v && v !== time)
+                    onPick(when(day, v)); }, onBlur: (e) => { if (day && time && !e.currentTarget.value && !e.currentTarget.validity.badInput)
+                    onPick(day); } }))));
 }
 /** A number box that lets go of bad input instead of saving it. */
 export function NumberInput({ value, onSet, label, min = 0, max, step = "any", placeholder }) {

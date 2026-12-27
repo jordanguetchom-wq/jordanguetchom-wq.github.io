@@ -7,7 +7,7 @@ import { readText } from "../readText.js";
 import { applyLines, classFor, classInFile, fromBrightspace, fromReading, isOldClass, looksLikeEmail, nameFor, remember, reviewLines } from "../review.js";
 import { addCourse, emptyState } from "../state.js";
 import { kindOf } from "../things.js";
-import { Choice, ClassSelect, ClassTag, DayInput, Dialog, Field, FROM, Icon, WhenInput, colourOf, plural } from "./parts.js";
+import { Choice, ClassSelect, DayInput, Dialog, Field, Fold, FROM, Icon, Meta, WhenInput, plural } from "./parts.js";
 import { change, useApp } from "./store.js";
 /** Works out what a file or pasted text is, unless it's known already. */
 export const lookInside = (text, where, kind) => (/^\ufeff?\s*BEGIN:VCALENDAR/i.test(text) ? { kind: "brightspace", where, ...readBrightspace(text) } : { kind: kind ?? (looksLikeEmail(text) ? "email" : "syllabus"), where, text });
@@ -29,7 +29,7 @@ export function Review({ found, more, course: from, onDone, onClose, onBack, lea
     const [picks, setPicks] = useState(() => Object.fromEntries(labels.map((l) => [l, isCalendar ? (l ? classInFile(l, found.items, base, today) : "") : base.courses.some((c) => c.id === from) ? from : guess.pick])));
     const asking = picks[""] === "ask", madeIds = useRef({});
     const [ticks, setTicks] = useState({}), [edits, setEdits] = useState({});
-    const [extra, setExtra] = useState([]), [editing, setEditing] = useState(null), [asides, setAsides] = useState(false);
+    const [extra, setExtra] = useState([]), [editing, setEditing] = useState(null);
     // The list as it would be with the new classes in it. It's only kept if they press the button.
     const { draft, ids } = useMemo(() => {
         let draft = base;
@@ -87,7 +87,7 @@ export function Review({ found, more, course: from, onDone, onClose, onBack, lea
         onDone();
     };
     const tick = (id, more) => setTicks((t) => ({ ...t, [id]: { ...t[id], ...more } }));
-    const unused = reading?.unused.filter((u) => !extra.some((x) => x.from.day === u.day && x.from.quote === u.quote)) ?? [];
+    const unused = reading?.unused.filter((u) => !extra.some((x) => x.from.day === u.day && x.from.quote === u.quote)) ?? [], missed = unused.filter((u) => !u.aside), skipped = unused.filter((u) => u.aside);
     const place = (u) => {
         const title = nameFor(u.quote, today);
         setEditing(`line-${(isCalendar ? 0 : reading.found.length) + extra.length}`);
@@ -108,7 +108,7 @@ export function Review({ found, more, course: from, onDone, onClose, onBack, lea
                     more > 0 && `, then read the next ${more === 1 ? "file" : `of ${more}`}`)) },
         app.state.sample && h("p", { class: "notice" },
             h("span", null, "Adding this clears the sample semester, and anything you put in it.")),
-        isCalendar ? h(ClassPicker, { labels: labels, picks: picks, state: base, today: today, found: found.items, onPick: (l, v) => setPicks({ ...picks, [l]: v }) }) : (h("div", { class: "grid asks" },
+        isCalendar ? h(ClassPicker, { labels: labels, picks: picks, nameOf: (l) => draft.courses.find((c) => c.id === ids[l])?.short ?? "No class", state: base, today: today, found: found.items, onPick: (l, v) => setPicks({ ...picks, [l]: v }) }) : h(Fragment, null,
             h(Field, { label: "Which class is this for?" },
                 h(ClassSelect, { courses: base.courses, value: picks[""], more: [["new", "A new class"], ...(asking ? [["ask", "Pick one"]] : [])], onPick: (v) => setPicks({ "": v }) })),
             picks[""] === "new" && h(Field, { label: "What's it called?" },
@@ -118,49 +118,25 @@ export function Review({ found, more, course: from, onDone, onClose, onBack, lea
                 h(DayInput, { label: "Week 1 is the week of", value: reading.weekOne, onPick: (d) => { if (d) {
                         setWeekOne(d);
                         startOver();
-                    } } })))),
-        !isCalendar && h("details", { class: "plain" },
-            h("summary", null, "Dates look wrong?"),
-            h("div", { class: "grid" },
-                h("div", { class: "field" },
-                    h("span", null, "This is"),
-                    h(Choice, { label: "This is", value: kind, options: [["syllabus", "A syllabus"], ["email", "An email"]], onPick: (k) => { setKind(k); startOver(); } })),
-                (kind === "syllabus") && h(Field, { label: "Dates are in" },
-                    h("select", { value: inYear ?? "", onChange: (e) => { setInYear(e.currentTarget.value ? +e.currentTarget.value : undefined); setSaidYear(true); setWeekOne(undefined); startOver(); } },
-                        h("option", { value: "" }, "Work it out"),
-                        [-2, -1, 0, 1].map((n) => +base.term.start.slice(0, 4) + n).map((y) => h("option", { key: y, value: y }, y)))))),
-        reading?.weekOne && h("p", { class: "notice" },
-            h("span", null, "Some of this only gives a week number, so those dates are counted from the week above. Check that it's right. If there's a break week it doesn't mention, dates after it could be a week early.")),
-        asking && h("p", { class: "notice bad" },
+                    } } }),
+                h("small", null, "Some of this only gives a week number, so check this date. After a break week it doesn't mention, dates could be a week early."))),
+        asking && h("p", { class: "notice urgent" },
             h("span", null, "Which class is this from? Pick it above, so it changes the right one.")),
-        reading?.warning && !saidYear && h("p", { class: "notice bad" },
+        reading?.warning && !saidYear && h("p", { class: "notice urgent" },
             h("span", null, reading.warning)),
         !lines.length && isCalendar && h("p", { class: "empty" }, found.items.length ? "Every class in this file is set to Leave out." : "Nothing in this file has a deadline yet."),
         !lines.length && !isCalendar && h("p", { class: "empty" },
             "No deadlines found in this. ",
             unused.length ? "It did see something, listed below." : "If it has some, try pasting just the schedule."),
-        isCalendar && found.opensOnly > 0 && h("p", { class: "grey" },
-            "Left out ",
-            plural(found.opensOnly, "thing"),
-            " that only ",
-            found.opensOnly === 1 ? "says when it opens" : "say when they open",
-            "."),
         Object.keys(GROUPS).map((g) => {
             const mine = picked.filter((l) => l.group === g), [title, about] = GROUPS[g];
             if (!mine.length)
                 return null;
             const classOf = (l) => (l.group === "different" ? draft.tasks.find((t) => t.id === l.changes.find((c) => c.what !== "same")?.task)?.course : isCalendar ? l.items[0].course : null);
-            const list = h("ul", { class: "lines" }, mine.map((l) => h(LineView, { key: l.id, line: l, today: today, course: draft.courses.find((c) => c.id === classOf(l)), colour: draft.courses.find((c) => c.id === l.items[0].course), classes: isCalendar ? draft.courses : [], edit: edits[l.id], isOpen: editing === l.id, onTick: (more) => tick(l.id, more), onEdit: (e) => { setEdits({ ...edits, [l.id]: { ...edits[l.id], ...e } }); if (l.group === "past" || l.group === "unsure")
+            const list = h("ul", { class: "lines" }, mine.map((l) => h(LineView, { key: l.id, line: l, today: today, course: draft.courses.find((c) => c.id === classOf(l)), classes: isCalendar ? draft.courses : [], edit: edits[l.id], isOpen: editing === l.id, onTick: (more) => tick(l.id, more), onEdit: (e) => { setEdits({ ...edits, [l.id]: { ...edits[l.id], ...e } }); if (l.group === "past" || l.group === "unsure")
                     tick(l.id, { on: true }); }, onOpen: () => setEditing(editing === l.id ? null : l.id) })));
             if (g === "same" || g === "ignored")
-                return h("details", { key: g },
-                    h("summary", null,
-                        title,
-                        " (",
-                        mine.length,
-                        ")"),
-                    about && h("p", { class: "grey" }, about),
-                    list);
+                return h(Fold, { key: g, title: title, about: about, value: mine.length }, list);
             const all = mine.every((l) => l.on);
             return h("section", { key: g, class: `group ${g}` },
                 h("h3", null,
@@ -172,55 +148,57 @@ export function Review({ found, more, course: from, onDone, onClose, onBack, lea
                 about && h("p", { class: "grey" }, about),
                 list);
         }),
-        weights.length > 1 && h("section", { class: "group" },
-            h("h3", null, "Grade weights"),
-            h("label", { class: "check" },
-                h("input", { type: "checkbox", checked: useWeights, disabled: !course, onChange: (e) => setWants(e.currentTarget.checked) }),
-                h("span", null, course ? `Use these in the grade calculator${hasGrades ? ", in place of what's there now" : ""}` : "Pick a class above to use these in the grade calculator")),
-            h("p", { class: "weights" }, weights.map((w) => h("span", { key: w.name },
-                w.name,
-                " ",
-                h("b", null,
-                    w.percent,
-                    "%"))))),
-        unused.some((u) => !u.aside) && h("section", { class: "group" },
-            h("h3", null, "What it couldn't place"),
-            h("p", { class: "grey" }, "Have a look, in case one of them matters."),
-            showUnused(unused.filter((u) => !u.aside))),
-        unused.some((u) => u.aside) && h("section", { class: "group" },
-            h("button", { class: "link", "aria-expanded": asides, onClick: () => setAsides(!asides) },
-                asides ? "Hide" : "Show",
-                " ",
-                plural(unused.filter((u) => u.aside).length, "date"),
-                " it skipped, like class days and days off"),
-            asides && showUnused(unused.filter((u) => u.aside)))));
+        weights.length > 1 && h("label", { class: "check" },
+            h("input", { type: "checkbox", checked: useWeights, disabled: !course, onChange: (e) => setWants(e.currentTarget.checked) }),
+            h("span", null,
+                h("b", null, course ? `Set up the grade calculator too${hasGrades ? ", in place of what's there" : ""}` : "To set up the grade calculator too, pick a class above"),
+                h("small", null, weights.map((w) => `${w.name} ${w.percent}%`).join(", ")))),
+        missed.length > 0 && h(Fold, { title: `${plural(missed.length, "line")} it couldn't place`, about: "Have a look, in case one matters" }, showUnused(missed)),
+        skipped.length > 0 && h(Fold, { title: `${plural(skipped.length, "date")} it skipped`, about: "Like class days and days off" }, showUnused(skipped)),
+        !isCalendar && h(Fold, { title: "Do the dates look wrong?" },
+            h("div", { class: "field" },
+                h("span", null, "This is"),
+                h(Choice, { label: "This is", value: kind, options: [["syllabus", "A syllabus"], ["email", "An email"]], onPick: (k) => { setKind(k); startOver(); } })),
+            kind === "syllabus" && h(Field, { label: "Dates are in" },
+                h("select", { value: inYear ?? "", onChange: (e) => { setInYear(e.currentTarget.value ? +e.currentTarget.value : undefined); setSaidYear(true); setWeekOne(undefined); startOver(); } },
+                    h("option", { value: "" }, "Work it out"),
+                    [-2, -1, 0, 1].map((n) => +base.term.start.slice(0, 4) + n).map((y) => h("option", { key: y, value: y }, y))))),
+        isCalendar && found.opensOnly > 0 && h("p", { class: "grey" },
+            "Left out ",
+            plural(found.opensOnly, "thing"),
+            " that only ",
+            found.opensOnly === 1 ? "says when it opens" : "say when they open",
+            ".")));
 }
-function ClassPicker({ labels, picks, state, today, found, onPick }) {
-    const isNumber = (l) => /^Class \d+$/.test(l), mine = (l) => found.filter((i) => (i.course ?? "") === l);
+function ClassPicker({ labels, picks, nameOf, state, today, found, onPick }) {
+    const isNumber = (l) => /^Class \d+$/.test(l), mine = (l) => found.filter((i) => (i.course ?? "") === l), kept = labels.filter((l) => picks[l] !== "skip"), out = labels.length - kept.length;
     const about = (l) => `${plural(mine(l).length, "item")}${l && isOldClass(l, found, state, today) ? ", all from before this term" : isNumber(l) ? `, like ${mine(l).slice(0, 3).map((i) => i.title).join(", ")}` : ""}`;
-    if (!labels.length)
-        return null;
-    return (h("section", { class: "group" },
-        h("h3", null, "Classes in this file"),
+    if (!labels.some(Boolean))
+        return labels.length && state.courses.length ? h(Field, { label: "Which class is this for?" },
+            h(ClassSelect, { label: "Which class is this for?", courses: state.courses, value: picks[""], onPick: (v) => onPick("", v) })) : null;
+    return (h(Fold, { title: `${plural(labels.filter(Boolean).length, "class", "classes")} in this file`, about: [...new Set(kept.map(nameOf)), out && `${out} left out`].filter(Boolean).join(", "), open: labels.some(isNumber) },
         labels.some(isNumber) && h("p", { class: "grey" }, "This file has numbers in place of class names. You can rename them later in Settings, and it'll remember."),
         h("ul", { class: "mapping" }, labels.map((l) => (h("li", { key: l },
             h("span", null,
-                l || "No class given",
+                h("b", null, l || "No class given"),
                 " ",
                 h("small", null, about(l))),
             h(ClassSelect, { label: `Class for ${l || "items with no class"}`, courses: state.courses, value: picks[l], none: l ? null : "No class", more: [...(l ? [["new", "Add as a new class"]] : []), ["skip", "Leave out"]], onPick: (v) => onPick(l, v) })))))));
 }
-function LineView({ line, today, course, colour, classes, edit, isOpen, onTick, onEdit, onOpen }) {
+function LineView({ line, today, course, classes, edit, isOpen, onTick, onEdit, onOpen }) {
     const item = line.items[0], main = line.changes.find((c) => c.what !== "same") ?? line.changes[0], many = line.items.length;
     const says = (w) => (w ? sayWhen(w, today) : "no date"), canEdit = line.group !== "gone" && line.group !== "same";
-    return (h("li", { class: `${line.on ? "" : "off"}${isOpen ? " opened" : ""}`, style: colourOf(colour) },
+    return (h("li", { class: `${line.on ? "" : "off"}${isOpen ? " opened" : ""}` },
         h("label", { class: "check" },
             h("input", { type: "checkbox", checked: line.on, disabled: line.group === "same", onChange: (e) => onTick({ on: e.currentTarget.checked }) }),
             h("span", null,
-                h("b", null, item.title),
-                h("span", { class: "due" }, many > 1 ? `${many} times, ${sayDay(line.items[0].due.slice(0, 10), today)} to ${sayDay(line.items.at(-1).due.slice(0, 10), today)}` : line.group === "different" ? "" : item.due ? sayWhen(item.due, today) : "No due date yet"))),
+                h("b", { class: "title" }, item.title),
+                h(Meta, null,
+                    course && h("span", null, course.short),
+                    line.group !== "different" && h("span", null, many > 1 ? `${many} times, ${sayDay(line.items[0].due.slice(0, 10), today)} to ${sayDay(line.items.at(-1).due.slice(0, 10), today)}` : item.due ? sayWhen(item.due, today) : "No due date yet")))),
+        canEdit && h("button", { class: "round", "aria-expanded": isOpen, "aria-label": isOpen ? `Finish editing ${item.title}` : `Edit ${item.title}`, onClick: onOpen },
+            h(Icon, { name: isOpen ? "check-bold" : "pencil-simple-bold" })),
         h("div", { class: "detail" },
-            h(ClassTag, { course: course }),
             line.group === "different" && (main.what === "dated" ? h("p", null,
                 "It had no date. This says ",
                 h("b", null, says(item.due)),
@@ -236,12 +214,10 @@ function LineView({ line, today, course, colour, classes, edit, isOpen, onTick, 
                     h("b", null, says(item.due)),
                     "."),
                 h(Choice, { label: `Date for ${item.title}`, value: line.answer, options: [["new", "Use the new date"], ["old", "Keep mine"], ["flag", "Decide later"]], onPick: (answer) => onTick({ answer, on: true }) }))),
-            line.checks.map((c) => h("p", { class: item.from === "brightspace" ? "grey" : "bad", key: c }, c)),
-            item.quote && line.group !== "same" && h("blockquote", null, item.quote),
+            line.checks.map((c) => h("p", { class: item.from === "brightspace" ? "grey" : "look", key: c }, c)),
+            item.quote && line.group !== "same" && (isOpen || line.group === "unsure" || line.checks.length > 0) && h("blockquote", null, item.quote),
             isOpen && h("div", { class: "edit" },
                 h("input", { type: "text", "aria-label": "Name", value: edit?.title ?? item.title, onChange: (e) => onEdit({ title: e.currentTarget.value.trim() || item.title }) }),
                 many === 1 && h(WhenInput, { value: item.due, onPick: (due) => onEdit({ due }) }),
-                classes.length > 0 && h(ClassSelect, { courses: classes, value: item.course ?? "", onPick: (v) => onEdit({ course: v || null }) }))),
-        canEdit && h("button", { class: "round", "aria-expanded": isOpen, "aria-label": isOpen ? `Finish editing ${item.title}` : `Edit ${item.title}`, onClick: onOpen },
-            h(Icon, { name: isOpen ? "check-bold" : "pencil-simple-bold" }))));
+                classes.length > 0 && h(ClassSelect, { courses: classes, value: item.course ?? "", onPick: (v) => onEdit({ course: v || null }) })))));
 }

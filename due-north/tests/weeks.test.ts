@@ -43,6 +43,16 @@ test("study sessions count where they happen, instead of a lump at the exam", ()
   assert.equal(weeks[2].exams, 1);
 });
 
+test("all the studying for one exam in a week is one line", () => {
+  const session = (id: string, day: string, minutes: number, done = false) => ({ id, topic: null, title: id, day, minutes, done });
+  const plan = (task: string, ...sessions: Plan["sessions"]): Plan => ({ id: `plan-${task}`, task, topics: [], perDay: 60, daysOff: [], start: NOW, updated: 0, sessions });
+  const [first, second] = weeksAhead([task("Exam A", "exam", "2027-01-28"), task("Exam B", "exam", "2027-01-29"), task("HW", "homework", "2027-01-15")],
+    [plan("Exam A", session("a1", "2027-01-12", 30), session("a2", "2027-01-14", 30), session("a3", "2027-01-15", 30, true), session("a4", "2027-01-16", 60), session("a5", "2027-01-18", 45)), plan("Exam B", session("b1", "2027-01-16", 30))], NOW, 2);
+  assert.deepEqual(first.loads.map((l) => [l.title, l.day, l.hours]), [["Study for Exam A", "2027-01-14", 1.5], ["HW", "2027-01-15", 3], ["Study for Exam B", "2027-01-16", 0.5]]);
+  assert.deepEqual(second.loads.map((l) => [l.title, l.hours]), [["Study for Exam A", 0.75]]);
+  assert.equal(new Set([...first.loads, ...second.loads].map((l) => l.id)).size, 4);
+});
+
 test("a crunch week stands out, and it says what to start early", () => {
   const tasks = [
     task("HW 1", "homework", "2027-01-15"), task("HW 2", "homework", "2027-01-22"), task("Lab", "lab", "2027-01-21"),

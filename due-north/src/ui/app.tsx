@@ -11,7 +11,7 @@ import { GradesScreen } from "./grades.js";
 import { HomeScreen } from "./home.js";
 import type { IconName } from "./icons.js";
 import { UpdateBar, watchForUpdates } from "./install.js";
-import { Icon, Message, colourOf, plural } from "./parts.js";
+import { Icon, Message, plural } from "./parts.js";
 import { goBack, phone, setReminders, tint, type News } from "./phone.js";
 import { SettingsScreen } from "./settings.js";
 import { Setup } from "./setup.js";
@@ -86,14 +86,14 @@ function App() {
           <a class="brand" href="#home"><img src="icons/icon.svg" alt="" width="40" height="40" />Due North</a>
           {TABS.map(([key, name, icon]) => <a key={key} class={`tab to-${key}`} href={`#${key}`} aria-current={key === screen ? "page" : undefined}><i><Icon name={key === screen ? icon : `${icon}-bold` as IconName} /></i><span>{name}</span></a>)}
           <button class="add" onClick={() => open.add()}><i><Icon name="plus-bold" /></i><span>Add</span></button>
-          {state.courses.length > 0 && <div class="mine"><h2>Classes</h2>{state.courses.map((c) => <a key={c.id} class="class" style={colourOf(c)} href={`#home/${c.id}`} aria-current={screen === "home" && id === c.id ? "page" : undefined}>{c.short}</a>)}</div>}
+          {state.courses.length > 0 && <div class="mine"><h2>Classes</h2>{state.courses.map((c) => <a key={c.id} href={`#home/${c.id}`} aria-current={screen === "home" && id === c.id ? "page" : undefined}>{c.short}</a>)}</div>}
           <a class="tab to-settings" href="#settings" aria-current={screen === "settings" ? "page" : undefined}><i><Icon name={screen === "settings" ? "gear-six" : "gear-six-bold"} /></i><span>Settings</span></a>
         </nav>
       )}
       <main class={isBare ? "bare" : ""}>
         {state.sample && <p class="sample"><span>This is a sample semester.</span> <button onClick={() => { change(() => emptyState(today), "Sample cleared"); location.hash = "setup"; }}>Start my own</button></p>}
         <UpdateBar />
-        {!canSave && <p class="notice bad"><span>{phone ? "Your phone is out of space, so nothing new is being saved. Clear some, then change anything here to try again." : "This browser isn't saving anything, maybe because it's in private mode. Whatever you add will be gone when you close it."}</span></p>}
+        {!canSave && <p class="notice urgent"><span>{phone ? "Your phone is out of space, so nothing new is being saved. Clear some, then change anything here to try again." : "This browser isn't saving anything, maybe because it's in private mode. Whatever you add will be gone when you close it."}</span></p>}
         <Screen key={screen} open={open} id={id} />
       </main>
       {task && <TaskSheet key={task} id={task} onClose={() => setTask(null)} />}

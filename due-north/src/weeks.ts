@@ -30,7 +30,12 @@ export function weeksAhead(tasks: Task[], plans: Plan[], today: Day, count: numb
     // An exam's hours are in its study sessions, if there's a plan.
     const week = put({ id: t.id, what: "task", task: t.id, title: t.title, course: t.course, day: listDay(due), hours: plan ? 0 : share, guess });
     if (week && t.kind === "exam") week.exams++;
-    for (const s of plan?.sessions ?? []) if (!s.done) put({ id: s.id, what: "study", task: t.id, title: `Study: ${s.title}`, course: t.course, day: s.day, hours: s.minutes / 60, guess: false });
+    // All the studying for it in one week is one line.
+    const study = (plan?.sessions ?? []).filter((s) => !s.done && s.day >= today).sort((a, b) => a.day.localeCompare(b.day));
+    for (const monday of new Set(study.map((s) => mondayOf(s.day)))) {
+      const mine = study.filter((s) => mondayOf(s.day) === monday);
+      put({ id: `${t.id}-${monday}`, what: "study", task: t.id, title: `Study for ${t.title}`, course: t.course, day: mine[0].day, hours: mine.reduce((sum, s) => sum + s.minutes / 60, 0), guess: false });
+    }
   }
 
   for (const w of weeks) { w.loads.sort((a, b) => a.day.localeCompare(b.day) || b.hours - a.hours); w.hours = w.loads.reduce((sum, l) => sum + l.hours, 0); }
